@@ -1,0 +1,11 @@
+pywebview>=6.2
+pystray>=0.19
+pillow>=13.0
+pycaw
+comtypes>=1.5
+hidapi>=0.15
+psutil>=7.0
+winrt-Windows.Media.Control
+winrt-Windows.Foundation
+winrt-Windows.Foundation.Collections
+winrt-Windows.Storage.Streams

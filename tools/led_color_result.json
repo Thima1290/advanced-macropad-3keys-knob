@@ -1,0 +1,51 @@
+[
+ {
+  "cor": "verde",
+  "modo": 0,
+  "byte": "0x40",
+  "viu": "Apagado / nada mudou",
+  "obs": ""
+ },
+ {
+  "cor": "azul",
+  "modo": 0,
+  "byte": "0x60",
+  "viu": "Apagado / nada mudou",
+  "obs": ""
+ },
+ {
+  "cor": "amarelo",
+  "modo": 0,
+  "byte": "0x30",
+  "viu": "Apagado / nada mudou",
+  "obs": ""
+ },
+ {
+  "cor": "roxo",
+  "modo": 0,
+  "byte": "0x70",
+  "viu": "Apagado / nada mudou",
+  "obs": ""
+ },
+ {
+  "cor": "laranja",
+  "modo": 0,
+  "byte": "0x20",
+  "viu": "Apagado / nada mudou",
+  "obs": ""
+ },
+ {
+  "cor": "ciano",
+  "modo": 0,
+  "byte": "0x50",
+  "viu": "Apagado / nada mudou",
+  "obs": ""
+ },
+ {
+  "cor": "vermelho",
+  "modo": 0,
+  "byte": "0x10",
+  "viu": "Apagado / nada mudou",
+  "obs": ""
+ }
+]

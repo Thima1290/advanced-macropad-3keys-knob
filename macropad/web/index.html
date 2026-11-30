@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<link rel="icon" href="icon.png">
+<meta charset="utf-8">
+<title>MacroPad</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#0e1016; --surface:#161922; --surface2:#1d212d; --surface3:#252a39; --border:#2b3142;
+  --text:#eceef5; --muted:#8e95ab; --faint:#5d6478;
+  --accent:#8b6cff; --accent-soft:rgba(139,108,255,.14); --accent2:#2dd4ee;
+  --ok:#34d399; --warn:#f5a524; --bad:#f87171;
+  --r:14px; --shadow:0 10px 30px rgba(0,0,0,.35);
+  --font:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --display:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 var(--font);overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:9px 11px;outline:none;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+select option{background:var(--surface2)}
+.muted{color:var(--muted)} .faint{color:var(--faint)} .small{font-size:12.5px}
+h1,h2,h3{font-family:var(--display);margin:0;font-weight:650;letter-spacing:-.01em}
+svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- estrutura ---------- */
+.app{display:grid;grid-template-columns:268px 1fr;grid-template-rows:60px 1fr;height:100vh}
+.top{grid-column:1/3;display:flex;align-items:center;gap:14px;padding:0 18px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#141722,#11141c)}
+.brand{display:flex;align-items:center;gap:10px;font:650 17px var(--display);width:232px}
+.brand .logo{width:32px;height:32px;filter:drop-shadow(0 4px 12px rgba(139,108,255,.45))}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;background:var(--surface2);border:1px solid var(--border);font-size:12.5px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.dot.ok{background:var(--ok);box-shadow:0 0 0 3px rgba(52,211,153,.18)} .dot.bad{background:var(--bad)} .dot.warn{background:var(--warn)}
+.grow{flex:1}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);background:var(--surface2);padding:8px 13px;border-radius:10px;transition:.15s}
+.btn:hover{background:var(--surface3)}
+.btn.primary{background:var(--accent);border-color:transparent;color:#fff;font-weight:600}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.ghost{background:transparent;border-color:transparent} .btn.ghost:hover{background:var(--surface2)}
+.btn.danger{color:var(--bad)} .btn.sm{padding:6px 10px;font-size:12.5px}
+.btn:disabled{opacity:.4;cursor:not-allowed;filter:none}
+.btn.on{border-color:var(--warn);color:var(--warn)}
+
+.side{border-right:1px solid var(--border);padding:16px 12px;display:flex;flex-direction:column;gap:6px;overflow:auto;background:#11141c}
+.side h4{margin:6px 8px 2px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:650}
+.side .hint{margin:0 8px 8px;font-size:12px;color:var(--muted)}
+.prof{display:flex;flex-direction:column;gap:4px;text-align:left;border:1px solid transparent;background:transparent;border-radius:12px;padding:10px 12px;transition:.15s}
+.prof:hover{background:var(--surface2)}
+.prof.sel{background:var(--accent-soft);border-color:rgba(139,108,255,.45)}
+.prof .row{display:flex;align-items:center;gap:8px;font-weight:600}
+.prof .apps{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{font-size:10.5px;font-weight:700;letter-spacing:.04em;padding:2px 7px;border-radius:999px;background:rgba(52,211,153,.15);color:var(--ok);text-transform:uppercase}
+.nav{margin-top:auto;display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--border);padding-top:10px}
+.nav button{display:flex;align-items:center;gap:10px;background:transparent;border:0;padding:10px 12px;border-radius:10px;text-align:left;color:var(--muted)}
+.nav button:hover{background:var(--surface2);color:var(--text)}
+.nav button.sel{background:var(--surface2);color:var(--text)}
+
+.main{overflow:auto;padding:20px 24px 28px}
+.view{display:none} .view.show{display:block}
+
+/* ---------- cabeçalho do perfil e camadas ---------- */
+.phead{display:flex;align-items:flex-end;gap:16px;margin-bottom:14px}
+.phead .title{flex:1}
+.phead h2{font-size:22px}
+.phead .sub{color:var(--muted);margin-top:3px}
+.layers{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.ltab{display:flex;align-items:center;gap:8px;border:1px solid var(--border);background:var(--surface);padding:9px 14px;border-radius:12px;transition:.15s}
+.ltab:hover{background:var(--surface2)}
+.ltab.sel{background:var(--surface2);border-color:var(--lc);box-shadow:inset 0 -2px 0 var(--lc)}
+.ltab .num{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--lc);color:#0e1016}
+.ltab .now{font-size:10px;font-weight:700;color:var(--ok);text-transform:uppercase;letter-spacing:.05em}
+.explain{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 14px;color:var(--muted);font-size:13px;margin:10px 0 16px}
+.explain svg{color:var(--accent2);margin-top:1px}
+.explain b{color:var(--text);font-weight:600}
+
+.layerbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-4px 0 14px}
+.layerbar label{font-size:12.5px;color:var(--muted)}
+.layerbar input{width:220px} .layerbar select{width:230px}
+
+/* ---------- área principal: macropad + gestos ---------- */
+.work{display:grid;grid-template-columns:minmax(420px,1.05fr) 1fr;gap:18px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.padcard{position:sticky;top:0}
+.padcard h3{font-size:15px;margin-bottom:2px}
+#pad{width:100%;height:auto;display:block;margin:6px 0 4px;user-select:none}
+#pad .part{cursor:pointer}
+#pad .key{fill:#2a2f40;stroke:#3a4157;stroke-width:2;transition:fill .12s, stroke .12s, transform .12s}
+#pad .part:hover .key{stroke:var(--accent)}
+#pad .part.sel .key{stroke:var(--accent);stroke-width:3;fill:#302a52}
+#pad .part.down .key{fill:var(--accent);stroke:#c9bbff}
+#pad .knobface{fill:#262b3b;stroke:#3a4157;stroke-width:2;transition:fill .12s}
+#pad .part.down .knobface{fill:var(--accent)}
+#pad .lbl{fill:var(--text);font:700 22px var(--display);pointer-events:none}
+#pad .act{fill:#b9bfd3;font:600 14.5px var(--font);pointer-events:none}
+#pad .hintt{fill:var(--faint);font:13px var(--font)}
+#pad .arrow{stroke:var(--faint);stroke-width:3;fill:none;transition:stroke .1s}
+#pad .arrow.flash{stroke:var(--accent2)}
+#pad .arrowhead{fill:var(--faint);transition:fill .1s}
+#pad .arrowhead.flash{fill:var(--accent2)}
+.live{margin-top:10px;border-radius:12px;padding:12px 14px;background:var(--surface2);border:1px dashed var(--border);min-height:62px;display:flex;align-items:center;gap:12px;transition:.2s}
+.live.hit{border-style:solid;border-color:var(--accent);background:linear-gradient(90deg,rgba(139,108,255,.18),transparent)}
+.live .ic{width:36px;height:36px;border-radius:10px;background:var(--surface3);display:grid;place-items:center;flex:none}
+.live .t1{font-weight:600} .live .t2{font-size:12.5px;color:var(--muted)}
+.tip{font-size:12.5px;color:var(--muted);margin-top:10px}
+
+.gpanel h3{font-size:17px;display:flex;align-items:center;gap:10px}
+.gpanel .lead{color:var(--muted);margin:4px 0 12px}
+.sect{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:650;margin:16px 2px 8px}
+.g{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;padding:11px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);margin-bottom:8px;cursor:pointer;transition:.15s}
+.g:hover{border-color:#3d4560;background:var(--surface3)}
+.g.flash{border-color:var(--accent);box-shadow:0 0 0 3px rgba(139,108,255,.25)}
+.g .gi{width:40px;height:40px;border-radius:11px;background:var(--surface);display:grid;place-items:center;color:var(--accent2)}
+.g .gt{font-weight:600}
+.g .gd{font-size:12.5px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;margin-top:7px;border-radius:9px;font-size:12.5px;font-weight:600;background:var(--accent-soft);color:#cfc3ff;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.empty{background:transparent;border:1px dashed var(--border);color:var(--faint);font-weight:500}
+.chip.inh{background:rgba(45,212,238,.1);color:#9ee9f7}
+.overview .orow{display:grid;grid-template-columns:120px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.overview .orow:last-child{border:0}
+.overview .pn{font-weight:650;cursor:pointer} .overview .pn:hover{color:var(--accent)}
+.overview .items{display:flex;flex-wrap:wrap;gap:6px}
+.overview .it{font-size:12.5px;background:var(--surface2);border:1px solid var(--border);padding:4px 9px;border-radius:8px}
+.overview .it b{color:var(--accent2);font-weight:600}
+
+/* ---------- editor (modal) ---------- */
+.modal{position:fixed;inset:0;background:rgba(5,6,10,.6);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:50}
+.modal.show{display:flex}
+.dlg{width:min(780px,94vw);max-height:90vh;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow)}
+.dlg .hd{padding:18px 22px 12px;border-bottom:1px solid var(--border);display:flex;gap:14px;align-items:flex-start}
+.dlg .hd .x{margin-left:auto}
+.dlg .bd{padding:18px 22px}
+.dlg .ft{padding:14px 22px;border-top:1px solid var(--border);display:flex;gap:10px;align-items:center}
+.dlg .ft .grow{flex:1}
+.step{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:650;margin:0 0 10px}
+.types{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.type{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);transition:.15s;min-height:92px}
+.type:hover{border-color:#3d4560}
+.type.sel{border-color:var(--accent);background:var(--accent-soft)}
+.type .tn{font-weight:600}
+.type .td{font-size:12px;color:var(--muted);line-height:1.35}
+.type svg{color:var(--accent2)}
+.fields{display:grid;gap:14px;margin-top:18px}
+.f label{display:block;font-weight:600;margin-bottom:6px}
+.f .help{font-size:12.5px;color:var(--muted);margin-top:6px}
+.seg{display:inline-flex;background:var(--surface2);border:1px solid var(--border);border-radius:11px;padding:3px;gap:3px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:7px 13px;border-radius:8px;color:var(--muted)}
+.seg button.sel{background:var(--accent);color:#fff;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{border:1px solid var(--border);background:var(--surface2);padding:5px 10px;border-radius:999px;font-size:12.5px;color:var(--muted)}
+.chips button:hover{color:var(--text);border-color:#3d4560}
+.capture{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;border:2px dashed var(--border);border-radius:12px;background:var(--surface2);font-weight:600;cursor:pointer;outline:none}
+.capture:focus{border-color:var(--accent);background:var(--accent-soft)}
+.kbd{display:inline-block;padding:3px 8px;border-radius:7px;background:var(--surface3);border:1px solid #3d4560;border-bottom-width:3px;font:600 13px var(--font)}
+.row2{display:grid;grid-template-columns:1fr auto;gap:8px}
+.range{display:flex;align-items:center;gap:12px}
+.range input{padding:0;accent-color:var(--accent)}
+.check{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.check input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent)}
+.preview{margin-top:16px;padding:11px 14px;border-radius:12px;background:var(--surface2);border:1px solid var(--border);font-size:13px}
+.preview b{color:#cfc3ff}
+
+/* ---------- ajustes / guia ---------- */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.set h3{font-size:16px;margin-bottom:4px}
+.set p{margin:4px 0 12px;color:var(--muted)}
+.toggle{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-top:1px solid var(--border)}
+.toggle:first-of-type{border-top:0}
+.sw{position:relative;width:42px;height:24px;flex:none;border-radius:999px;background:var(--surface3);border:1px solid var(--border);cursor:pointer;transition:.15s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#cfd3e0;transition:.15s}
+.sw.on{background:var(--accent);border-color:transparent} .sw.on::after{left:20px;background:#fff}
+.toggle .tt{font-weight:600} .toggle .td{font-size:12.5px;color:var(--muted)}
+.ledrow{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--border)}
+.ledrow:first-child{border-top:0}
+.leds{display:flex;gap:5px} .leds i{width:12px;height:12px;border-radius:4px;background:#2a2f40}
+.leds.cycle i{animation:cyc 1.8s infinite} .leds.cycle i:nth-child(2){animation-delay:.6s} .leds.cycle i:nth-child(3){animation-delay:1.2s}
+.leds.press i:nth-child(2){background:#f472b6;box-shadow:0 0 10px #f472b6}
+@keyframes cyc{0%{background:#f87171}33%{background:#34d399}66%{background:#60a5fa}100%{background:#f87171}}
+.guide{max-width:980px}
+.guide .hero{display:flex;gap:18px;align-items:center;margin-bottom:18px}
+.guide .hero h2{font-size:26px}
+.gcards{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.gcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px}
+.gcard .n{width:30px;height:30px;border-radius:9px;background:var(--accent-soft);color:#cfc3ff;display:grid;place-items:center;font-weight:700;margin-bottom:10px}
+.gcard h3{font-size:16px;margin-bottom:6px}
+.gcard p{margin:6px 0;color:var(--muted)}
+.gcard ul{margin:6px 0 0;padding-left:18px;color:var(--muted)} .gcard li{margin:3px 0}
+.gcard b{color:var(--text)}
+
+.toast{position:fixed;right:22px;bottom:22px;background:var(--surface3);border:1px solid var(--border);padding:10px 14px;border-radius:12px;box-shadow:var(--shadow);display:flex;gap:8px;align-items:center;opacity:0;transform:translateY(8px);transition:.25s;z-index:80;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+.toast svg{color:var(--ok)}
+.empty-state{padding:26px;text-align:center;color:var(--muted)}
+::-webkit-scrollbar{width:10px;height:10px} ::-webkit-scrollbar-thumb{background:#2b3142;border-radius:10px;border:2px solid var(--bg)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><img class="logo" src="icon.png" alt="">MacroPad</div>
+    <span class="pill" id="stConn"><span class="dot"></span>Procurando macropad…</span>
+    <span class="pill" id="stNow" title="O que está valendo agora"></span>
+    <span class="pill" id="stMic" style="display:none"></span>
+    <span class="grow"></span>
+    <button class="btn" id="btnPause" title="Desliga temporariamente as funções do macropad"></button>
+  </header>
+
+  <aside class="side">
+    <h4>Perfis</h4>
+    <p class="hint">O app troca de perfil <b>sozinho</b> conforme o programa que está na frente.</p>
+    <div id="profiles"></div>
+    <button class="btn ghost sm" id="btnAddProfile" style="justify-content:flex-start;margin:4px 4px 0"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Novo perfil para um app</button>
+    <div class="nav">
+      <button data-view="edit" class="sel"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="3"/><path d="M7 11h2M11 11h2M15 11h2"/></svg>Configurar teclas</button>
+      <button data-view="settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes e LEDs</button>
+      <button data-view="guide"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg>Como funciona</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- ============ CONFIGURAR TECLAS ============ -->
+    <section class="view show" id="v-edit">
+      <div class="phead">
+        <div class="title">
+          <h2 id="pTitle"></h2>
+          <div class="sub" id="pSub"></div>
+        </div>
+        <button class="btn sm" id="btnProfOpts"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Editar perfil</button>
+      </div>
+
+      <div class="layers" id="layers"></div>
+      <div class="explain"><svg class="i" viewBox="0 0 24 24"><path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        <div><b>Camadas são como páginas:</b> cada uma dá funções diferentes às mesmas teclas. Para trocar de camada usando o macropad, coloque a ação <b>“Trocar camada”</b> em algum gesto (no padrão: <span class="kbd">segurar o knob</span>). O LED pisca o número da camada quando você troca.</div></div>
+      <div class="layerbar" id="layerbar">
+        <label>Nome da camada</label><input id="lName">
+        <label title="Como os LEDs ficam enquanto esta camada está ativa">LED nesta camada</label>
+        <select id="lLed"><option value="0">Apagado</option><option value="1">Acende ao apertar (cor aleatória)</option><option value="2">Alternando cores</option></select>
+        <button class="btn sm danger" id="lDel"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>Apagar camada</button>
+      </div>
+
+      <div class="work">
+        <div class="card padcard">
+          <h3>Seu macropad</h3>
+          <div class="small muted">Clique numa tecla ou no knob para configurar. Aperte as teclas de verdade: elas acendem aqui.</div>
+          <svg id="pad" viewBox="0 0 560 300"></svg>
+          <div class="live" id="live"><div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+            <div><div class="t1">Aperte algo no macropad</div><div class="t2">Aqui aparece o gesto que o app entendeu e o que ele fez.</div></div></div>
+        </div>
+        <div class="card gpanel" id="gpanel"></div>
+      </div>
+    </section>
+
+    <!-- ============ AJUSTES ============ -->
+    <section class="view" id="v-settings">
+      <div class="phead"><div class="title"><h2>Ajustes e LEDs</h2><div class="sub">Avisos luminosos, inicialização e manutenção.</div></div></div>
+      <div class="grid2">
+        <div class="card set">
+          <h3>Os 3 jeitos do LED</h3>
+          <p>O LED deste modelo só tem 3 modos. O app usa esses modos como <b>avisos</b>, sem gastar a memória do macropad. Clique em “Ver” para testar por 3 segundos.</p>
+          <div class="ledrow"><div class="leds"><i></i><i></i><i></i></div><div style="flex:1"><b>Apagado</b><div class="small muted">Nenhuma luz.</div></div><button class="btn sm" data-led="0">Ver</button></div>
+          <div class="ledrow"><div class="leds press"><i></i><i></i><i></i></div><div style="flex:1"><b>Acende ao apertar</b><div class="small muted">Apagado parado; a tecla apertada acende numa cor aleatória.</div></div><button class="btn sm" data-led="1">Ver</button></div>
+          <div class="ledrow"><div class="leds cycle"><i></i><i></i><i></i></div><div style="flex:1"><b>Alternando cores</b><div class="small muted">As 3 luzes trocam de cor juntas, o tempo todo.</div></div><button class="btn sm" data-led="2">Ver</button></div>
+        </div>
+        <div class="card set">
+          <h3>Avisos</h3>
+          <p>Quando acontece algo importante, o LED avisa por cima do modo da camada.</p>
+          <div class="toggle"><div class="sw" id="swMic"></div><div><div class="tt">Acender enquanto o microfone está mutado</div><div class="td">O LED fica aceso até você desmutar e depois apaga. Vale para o mute do Windows e para atalhos marcados como “muta/desmuta o microfone” (ex.: Discord).</div></div></div>
+          <div class="toggle"><div class="sw" id="swLayer"></div><div><div class="tt">Piscar o número da camada ao trocar</div><div class="td">Camada 1 = 1 piscada, camada 2 = 2 piscadas…</div></div></div>
+        </div>
+        <div class="card set">
+          <h3>Sistema</h3>
+          <div class="toggle"><div class="sw" id="swStart"></div><div><div class="tt">Iniciar com o Windows</div><div class="td">Abre escondido na bandeja (perto do relógio) quando você liga o PC.</div></div></div>
+          <div class="toggle"><div class="sw" id="swPause"></div><div><div class="tt">Pausar o MacroPad</div><div class="td">As teclas param de fazer qualquer coisa até você despausar.</div></div></div>
+          <p class="small" style="margin-top:12px">Fechar esta janela <b>não</b> desliga o app: ele continua na bandeja. Para sair de vez, clique com o botão direito no ícone da bandeja → Sair.</p>
+        </div>
+        <div class="card set">
+          <h3>Manutenção</h3>
+          <p>O macropad foi gravado para mandar as teclas <span class="kbd">F13</span> a <span class="kbd">F18</span>, que só este app escuta. Só grave de novo se trocar de PC ou se mexer nele pelo app original.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" id="btnProgram"><svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Gravar F13–F18 no macropad</button>
+            <button class="btn" id="btnFolder"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Abrir pasta da configuração</button>
+            <button class="btn danger" id="btnReset"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>Restaurar configuração padrão</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ GUIA ============ -->
+    <section class="view" id="v-guide">
+      <div class="guide">
+        <div class="hero"><div><h2>Como o MacroPad funciona</h2><div class="sub muted">Cinco ideias e você domina tudo.</div></div><span class="grow"></span><button class="btn primary" id="btnGuideGo">Começar a configurar</button></div>
+        <div class="gcards">
+          <div class="gcard"><div class="n">1</div><h3>Gestos: 3 teclas viram dezenas</h3>
+            <p>Cada tecla entende vários jeitos de apertar:</p>
+            <ul><li><b>Toque</b>: aperta e solta.</li><li><b>Toque duplo</b>: dois toques rápidos.</li><li><b>Segurar</b>: meio segundo apertado.</li><li><b>Segurar + girar o knob</b>: o botão vira um “modificador”.</li><li><b>Segurar + tocar outro botão</b>: combinação.</li></ul>
+            <p>O knob também: <b>girar</b>, <b>apertar</b>, <b>apertar 2x</b>, <b>segurar</b> e <b>girar apertado</b>.</p></div>
+          <div class="gcard"><div class="n">2</div><h3>Ações: o que cada gesto faz</h3>
+            <ul><li><b>Volume</b> do app em foco, de um app específico (Discord, navegador…) ou do som geral.</li><li><b>Mídia</b>: play/pause, próxima, anterior.</li><li><b>Microfone</b>: muta o mic do Windows (o LED acende enquanto mutado).</li><li><b>Atalhos</b>, <b>digitar texto</b>, <b>abrir programas/sites</b>, <b>comandos</b> e <b>rolar a tela</b>.</li></ul></div>
+          <div class="gcard"><div class="n">3</div><h3>Camadas: páginas de funções</h3>
+            <p>Uma camada é um conjunto completo de funções. Ex.: a camada 1 é <b>mídia e volume</b>, a 2 é <b>atalhos</b>. Troque de camada com um gesto que tenha a ação <b>“Trocar camada”</b>. No padrão é <b>segurar o knob</b>.</p></div>
+          <div class="gcard"><div class="n">4</div><h3>Perfis: funções por programa</h3>
+            <p>Crie um perfil para um programa (ex.: OBS, um jogo, o VS Code). Quando ele estiver na frente, o macropad muda <b>sozinho</b> para as funções dele.</p>
+            <p>O que você deixar vazio num perfil continua fazendo o mesmo do <b>Padrão</b> (aparece em azul, “do Padrão”).</p></div>
+          <div class="gcard"><div class="n">5</div><h3>LEDs: avisos</h3>
+            <p>Cada camada escolhe um modo de LED. Por cima disso vêm os avisos: <b>microfone mutado</b> (fica aceso) e <b>troca de camada</b> (pisca o número).</p></div>
+          <div class="gcard"><div class="n">✓</div><h3>Dicas</h3>
+            <ul><li>Tudo é <b>salvo sozinho</b> na hora.</li><li>Use <b>“Testar agora”</b> no editor para ver a ação sem apertar nada.</li><li>Aperte a tecla de verdade com esta janela aberta: ela acende no desenho e mostra o gesto.</li></ul></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ EDITOR DE AÇÃO ============ -->
+<div class="modal" id="modal">
+  <div class="dlg">
+    <div class="hd">
+      <div><div class="small muted" id="eWhere"></div><h2 id="eTitle" style="font-size:20px"></h2><div class="small muted" id="eHow"></div></div>
+      <button class="btn ghost x" id="eClose"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="bd">
+      <div class="step">1. O que esse gesto deve fazer?</div>
+      <div class="types" id="eTypes"></div>
+      <div id="eFieldsWrap" style="display:none">
+        <div class="step" style="margin-top:22px">2. Detalhes</div>
+        <div class="fields" id="eFields"></div>
+        <div class="preview" id="ePreview"></div>
+      </div>
+    </div>
+    <div class="ft">
+      <button class="btn danger" id="eRemove"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>Deixar sem ação</button>
+      <span class="grow"></span>
+      <button class="btn" id="eTest"><svg class="i" viewBox="0 0 24 24"><path d="m6 4 14 8-14 8z"/></svg>Testar agora</button>
+      <button class="btn primary" id="eSave"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ EDITAR PERFIL ============ -->
+<div class="modal" id="pmodal">
+  <div class="dlg" style="width:min(620px,94vw)">
+    <div class="hd"><div><h2 style="font-size:20px" id="pmTitle">Perfil</h2><div class="small muted" id="pmSub"></div></div>
+      <button class="btn ghost x" id="pmClose"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="bd"><div class="fields" id="pmFields" style="margin-top:0"></div></div>
+    <div class="ft"><button class="btn danger" id="pmDelete">Apagar perfil</button><span class="grow"></span><button class="btn primary" id="pmOk">Pronto</button></div>
+  </div>
+</div>
+
+<script src="mock.js"></script>
+<div class="toast" id="toast"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span></span></div>
+
+<script>
+// ======================================================================
+//  Dados fixos: ícones, gestos, tipos de ação
+// ======================================================================
+const IC = {
+  vol:'<path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+  mute:'<path d="M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/>',
+  music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/>',
+  key:'<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+  text:'<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+  rocket:'<path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1zM12 15l-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z"/>',
+  term:'<path d="m4 17 6-6-6-6M12 19h8"/>',
+  mouse:'<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>',
+  layers:'<path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>',
+  bulb:'<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
+  tap:'<circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9" opacity=".35"/>',
+  dbl:'<circle cx="8.5" cy="12" r="3.5"/><circle cx="15.5" cy="12" r="3.5"/>',
+  hold:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M10 2h4"/>',
+  cw:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  ccw:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  combo:'<rect x="3" y="8" width="8" height="8" rx="2"/><rect x="13" y="8" width="8" height="8" rx="2"/><path d="M11 12h2"/>',
+  none:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  pulse:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  app:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+};
+const icon = (n, s='') => `<svg class="i" viewBox="0 0 24 24" ${s}>${IC[n]||''}</svg>`;
+
+const PARTS = {b1:'Botão 1', b2:'Botão 2', b3:'Botão 3', knob:'Knob'};
+function gesturesFor(part){
+  if (part === 'knob') return {
+    basic:[
+      {g:'cw', t:'Girar para a direita →', d:'Cada “clique” do knob dispara a ação uma vez.', ic:'cw', pair:'ccw'},
+      {g:'ccw', t:'Girar para a esquerda ←', d:'Cada “clique” do knob dispara a ação uma vez.', ic:'ccw', pair:'cw'},
+      {g:'knob.tap', t:'Apertar', d:'Aperta o knob e solta.', ic:'tap'},
+      {g:'knob.double', t:'Apertar 2 vezes', d:'Dois apertos rápidos.', ic:'dbl'},
+      {g:'knob.hold', t:'Segurar apertado', d:'Meio segundo apertado (sem girar).', ic:'hold'},
+    ],
+    combo:[
+      {g:'knob+cw', t:'Girar → com o knob apertado', d:'Aperte o knob e gire ao mesmo tempo.', ic:'cw', pair:'knob+ccw'},
+      {g:'knob+ccw', t:'Girar ← com o knob apertado', d:'Aperte o knob e gire ao mesmo tempo.', ic:'ccw', pair:'knob+cw'},
+    ]};
+  const n = part.slice(1), others = ['1','2','3'].filter(x=>x!==n);
+  return {
+    basic:[
+      {g:`${part}.tap`, t:'Toque', d:'Aperta e solta rápido.', ic:'tap'},
+      {g:`${part}.double`, t:'Toque duplo', d:'Dois toques seguidos. Obs.: com isso ligado, o toque simples espera ¼ s para confirmar.', ic:'dbl'},
+      {g:`${part}.hold`, t:'Segurar', d:'Mantém apertado por meio segundo.', ic:'hold'},
+    ],
+    combo:[
+      {g:`${part}+cw`, t:'Segurar + girar o knob →', d:`Com o botão ${n} apertado, gire o knob. Ótimo para o volume de um app específico.`, ic:'cw', pair:`${part}+ccw`},
+      {g:`${part}+ccw`, t:'Segurar + girar o knob ←', d:`Com o botão ${n} apertado, gire o knob para a esquerda.`, ic:'ccw', pair:`${part}+cw`},
+      ...others.map(o=>({g:`${part}+b${o}`, t:`Segurar + tocar o botão ${o}`, d:`Segure o ${n} e dê um toque no ${o}.`, ic:'combo'})),
+    ]};
+}
+const ALL_G = {};
+Object.keys(PARTS).forEach(p=>{const s=gesturesFor(p);[...s.basic,...s.combo].forEach(x=>ALL_G[x.g]={...x,part:p});});
+const partOf = g => ALL_G[g]?.part || (g==='cw'||g==='ccw'?'knob':g.split(/[.+]/)[0]);
+
+const TYPES = [
+  {t:'volume', n:'Volume', d:'Aumenta ou diminui o volume de um app ou do som geral.', ic:'vol'},
+  {t:'mute', n:'Mutar som', d:'Liga/desliga o som de um app ou do geral.', ic:'mute'},
+  {t:'media', n:'Música / vídeo', d:'Play/pause, próxima, anterior.', ic:'music'},
+  {t:'mic', n:'Microfone', d:'Muta o microfone do Windows (LED acende).', ic:'mic'},
+  {t:'keys', n:'Atalho de teclado', d:'Aperta uma combinação, ex.: Ctrl+C.', ic:'key'},
+  {t:'text', n:'Digitar texto', d:'Escreve um texto pronto, ex.: seu e-mail.', ic:'text'},
+  {t:'run', n:'Abrir', d:'Abre um programa, arquivo, pasta ou site.', ic:'rocket'},
+  {t:'command', n:'Comando', d:'Roda um comando do PowerShell.', ic:'term'},
+  {t:'scroll', n:'Rolar a tela', d:'Como a rodinha do mouse.', ic:'mouse'},
+  {t:'layer', n:'Trocar camada', d:'Muda para outra página de funções.', ic:'layers'},
+  {t:'led', n:'Modo do LED', d:'Muda o jeito que as luzes ficam.', ic:'bulb'},
+];
+const TYPE = Object.fromEntries(TYPES.map(x=>[x.t,x]));
+const MEDIA = {play_pause:'Play / Pause', next:'Próxima faixa', prev:'Faixa anterior', stop:'Parar'};
+const LEDN = {0:'Apagado', 1:'Acende ao apertar', 2:'Alternando cores'};
+const LAYER_COLORS = ['#8b6cff','#2dd4ee','#f5a524','#34d399','#f472b6','#60a5fa'];
+const SHORTCUTS = [
+  ['Copiar','ctrl+c'],['Colar','ctrl+v'],['Desfazer','ctrl+z'],['Refazer','ctrl+y'],['Print de uma área','win+shift+s'],
+  ['Gerenciador de tarefas','ctrl+shift+esc'],['Mostrar área de trabalho','win+d'],['Bloquear o PC','win+l'],
+  ['Trocar de janela','alt+tab'],['Nova aba','ctrl+t'],['Fechar aba','ctrl+w'],['Reabrir aba','ctrl+shift+t'],
+  ['Discord: mutar (global)','ctrl+shift+alt+m'],['Caps Lock','capslock'],['Trocar idioma do teclado','win+space'],['Ctrl+Shift','ctrl+shift'],
+  ['Visão de tarefas','win+tab'],['Tecla Windows','win'],['Discord: mutar','ctrl+shift+m'],['Discord: ensurdecer','ctrl+shift+d'],['Explorador de arquivos','win+e'],['Gravar tela (Xbox)','win+alt+r'],
+];
+
+// ======================================================================
+//  Estado
+// ======================================================================
+let cfg = null, live = {}, P = 0, L = 0, selPart = null, lastSeq = -1;
+const api = () => window.pywebview.api;
+
+function tgtName(t){ return t==='focused' ? 'app em foco' : t==='master' ? 'som geral' : (t||'').replace(/\.exe$/i,''); }
+function describe(a){
+  if (!a) return '';
+  switch(a.type){
+    case 'volume': { const s = +a.step||2; return `${s>0?'Aumentar':'Diminuir'} volume do ${tgtName(a.target)} (${Math.abs(s)}%)`; }
+    case 'mute': return `Mutar/desmutar ${tgtName(a.target)}`;
+    case 'media': return (MEDIA[a.key]||a.key) + (a.app ? ` (${a.app_name||a.app})` : '');
+    case 'mic': return {toggle:'Microfone: mutar/desmutar', mute:'Mutar microfone', unmute:'Desmutar microfone'}[a.op||'toggle'];
+    case 'keys': return `Atalho ${prettyKeys(a.keys)}` + (a.mute_light ? ' (luz de mudo)' : '');
+    case 'mute_light': return 'Só trocar a luz de mudo';
+    case 'text': return `Digitar “${(a.text||'').slice(0,24)}${(a.text||'').length>24?'…':''}”`;
+    case 'run': { const t=a.target||''; return `Abrir ${t.startsWith('http')? t.replace(/^https?:\/\//,'').split('/')[0] : t.split(/[\\/]/).pop()}`; }
+    case 'command': return `Comando: ${(a.command||'').slice(0,28)}`;
+    case 'scroll': return `Rolar para ${(+a.amount||1)>0?'cima':'baixo'}`;
+    case 'layer': return a.op==='next'?'Próxima camada':a.op==='prev'?'Camada anterior':`Ir para a camada ${a.layer}`;
+    case 'led': return `LED: ${LEDN[a.mode??1]}`;
+  }
+  return a.type;
+}
+function prettyKeys(k){ return (k||'').split(',').map(c=>c.trim().split('+').map(x=>x.length===1?x.toUpperCase():x.charAt(0).toUpperCase()+x.slice(1)).join('+')).join(', '); }
+function short(a){ if(!a) return ''; if(a.type==='media') return {play_pause:'Play/Pause',next:'Próxima',prev:'Anterior',stop:'Parar'}[a.key]; if(a.type==='mic') return 'Mutar mic'; if(a.type==='layer') return a.op==='next'?'Próx. camada':a.op==='prev'?'Camada ant.':'Camada '+a.layer; if(a.type==='volume'){const s=+a.step||2;return `Vol. ${tgtName(a.target)} ${s>0?'+':'−'}`;} if(a.type==='keys') return prettyKeys(a.keys); if(a.type==='mute') return `Mute ${tgtName(a.target)}`; return describe(a); }
+
+const prof = () => cfg.profiles[P];
+const layer = () => prof().layers[Math.min(L, prof().layers.length-1)];
+function binding(g){ return layer().bindings?.[g] || null; }
+function inherited(g){
+  if (P===0 || prof().inherit===false) return null;
+  const base = cfg.profiles[0].layers; return base[Math.min(L, base.length-1)].bindings?.[g] || null;
+}
+
+let saveT=null;
+function save(msg='Salvo'){ clearTimeout(saveT); saveT=setTimeout(async()=>{ await api().save_config(cfg); toast(msg); renderPadLabels(); }, 250); }
+function toast(msg){ const t=document.getElementById('toast'); t.querySelector('span').textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1600); }
+const $ = s => document.querySelector(s);
+const esc = s => String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ======================================================================
+//  Barra lateral: perfis
+// ======================================================================
+function renderProfiles(){
+  $('#profiles').innerHTML = cfg.profiles.map((p,i)=>`
+    <button class="prof ${i===P?'sel':''}" data-p="${i}">
+      <span class="row">${icon(i===0?'key':'app')}${esc(p.name)} ${live.profile_idx===i?'<span class="badge">ativo</span>':''}</span>
+      <span class="apps">${i===0?'Vale para todos os outros programas':(p.apps||[]).length?esc(p.apps.join(', ')):'Nenhum app escolhido'}</span>
+    </button>`).join('');
+  document.querySelectorAll('.prof').forEach(b=>b.onclick=()=>{P=+b.dataset.p;L=0;selPart=null;showView('edit');renderAll();});
+}
+
+// ======================================================================
+//  Camadas
+// ======================================================================
+function renderLayers(){
+  const ls = prof().layers;
+  $('#layers').innerHTML = ls.map((l,i)=>`
+    <button class="ltab ${i===L?'sel':''}" data-l="${i}" style="--lc:${LAYER_COLORS[i%LAYER_COLORS.length]}">
+      <span class="num">${i+1}</span><span class="ln">${esc(l.name||('Camada '+(i+1)))}</span>
+      ${live.profile_idx===P && live.layer===i ? '<span class="now">● agora</span>':''}
+    </button>`).join('') + `<button class="btn sm ghost" id="addLayer">${icon('plus')}Nova camada</button>`;
+  document.querySelectorAll('.ltab').forEach(b=>b.onclick=()=>{L=+b.dataset.l;renderAll();});
+  $('#addLayer').onclick=()=>{
+    ls.push({name:`Camada ${ls.length+1}`, led:1, bindings:{'knob.hold':{type:'layer',op:'next'}}});
+    L=ls.length-1; save('Camada criada'); renderAll();
+  };
+  $('#lName').value = layer().name||'';
+  $('#lLed').value = String(layer().led ?? 1);
+  $('#lDel').style.display = ls.length>1 ? '' : 'none';
+}
+$('#lName').oninput = e => { layer().name = e.target.value; renderLayersTabsOnly(); save(); };
+function renderLayersTabsOnly(){ const t=document.querySelector(`.ltab[data-l="${L}"] .ln`); if(t) t.textContent = layer().name; }
+$('#lLed').onchange = e => { layer().led = +e.target.value; save('LED da camada alterado'); };
+$('#lDel').onclick = () => { if(!confirm(`Apagar a camada “${layer().name}”?`)) return; prof().layers.splice(L,1); L=0; save('Camada apagada'); renderAll(); };
+
+// ======================================================================
+//  Desenho do macropad
+// ======================================================================
+function buildPad(){
+  const keys = [0,1,2].map(i=>{
+    const x = 36 + i*118, p = 'b'+(i+1);
+    return `<g class="part" data-part="${p}">
+      <rect class="key" x="${x}" y="78" width="100" height="100" rx="16"/>
+      <text class="lbl" x="${x+50}" y="137" text-anchor="middle">${i+1}</text>
+      <text class="act" id="lab-${p}" x="${x+50}" y="206" text-anchor="middle"></text>
+    </g>`;}).join('');
+  $('#pad').innerHTML = `
+    <defs><linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2331"/><stop offset="1" stop-color="#161923"/></linearGradient></defs>
+    <rect x="12" y="40" width="536" height="196" rx="30" fill="url(#body)" stroke="#2f3547" stroke-width="2"/>
+    ${keys}
+    <g class="part" data-part="knob">
+      <path class="arrow" id="arr-ccw" d="M 432 52 A 76 76 0 0 0 392 92"/>
+      <polygon class="arrowhead" id="ah-ccw" points="386,84 392,100 400,88"/>
+      <path class="arrow" id="arr-cw" d="M 468 52 A 76 76 0 0 1 508 92"/>
+      <polygon class="arrowhead" id="ah-cw" points="514,84 508,100 500,88"/>
+      <circle class="key knobface" cx="450" cy="128" r="58"/>
+      <circle cx="450" cy="128" r="44" fill="none" stroke="#3a4157" stroke-dasharray="3 6" stroke-width="4" pointer-events="none"/>
+      <circle cx="450" cy="88" r="5" fill="#cfd3e0" pointer-events="none"/>
+      <text class="act" id="lab-knob" x="450" y="206" text-anchor="middle"></text>
+      <text class="act" id="lab-knob2" x="450" y="226" text-anchor="middle"></text>
+    </g>
+    <text x="280" y="282" class="hintt" text-anchor="middle">Embaixo de cada tecla: o que o toque faz nesta camada</text>`;
+  document.querySelectorAll('#pad .part').forEach(g=>g.onclick=()=>{selPart=g.dataset.part;renderPadSel();renderGestures();});
+}
+function cut(s,n=16){ return s.length>n? s.slice(0,n-1)+'…' : s; }
+function eff(g){ return binding(g) || inherited(g); }
+function renderPadLabels(){
+  if (!cfg) return;
+  ['b1','b2','b3'].forEach(p=>{ const a=eff(p+'.tap'); $('#lab-'+p).textContent = a? cut(short(a),12) : 'sem ação'; });
+  const cw=eff('cw'), tap=eff('knob.tap');
+  $('#lab-knob').textContent = cw? '↻ '+cut(short(cw),17) : 'girar: sem ação';
+  $('#lab-knob2').textContent = tap? '● '+cut(short(tap),17) : '';
+}
+function renderPadSel(){ document.querySelectorAll('#pad .part').forEach(g=>g.classList.toggle('sel', g.dataset.part===selPart)); }
+
+// ======================================================================
+//  Painel de gestos (ou visão geral)
+// ======================================================================
+function gestureRow(x){
+  const a = binding(x.g), ih = !a && inherited(x.g);
+  const chip = a ? `<span class="chip">${icon(TYPE[a.type]?.ic||'none')}${esc(describe(a))}</span>`
+            : ih ? `<span class="chip inh" title="Herdado do perfil Padrão">${esc(describe(ih))} · do Padrão</span>`
+                 : `<span class="chip empty">Sem ação · clique para definir</span>`;
+  return `<div class="g" data-g="${x.g}"><div class="gi">${icon(x.ic)}</div>
+    <div><div class="gt">${esc(x.t)}</div><div class="gd">${esc(x.d)}</div>${chip}</div></div>`;
+}
+function renderGestures(){
+  const el = $('#gpanel');
+  if (!selPart){ renderOverview(); return; }
+  const s = gesturesFor(selPart);
+  el.innerHTML = `
+    <h3>${icon(selPart==='knob'?'cw':'key')}${PARTS[selPart]}<span class="grow"></span>
+      <button class="btn sm ghost" id="backOv" style="margin-left:auto">Ver tudo</button></h3>
+    <div class="lead">Clique num gesto para escolher o que ele faz.</div>
+    <div class="sect">Jeitos de usar</div>${s.basic.map(gestureRow).join('')}
+    <div class="sect">Combinações (para ter mais funções)</div>${s.combo.map(gestureRow).join('')}`;
+  el.querySelectorAll('.g').forEach(r=>r.onclick=()=>openEditor(r.dataset.g));
+  $('#backOv').onclick=()=>{selPart=null;renderPadSel();renderGestures();};
+}
+function renderOverview(){
+  const rows = Object.keys(PARTS).map(p=>{
+    const s = gesturesFor(p), items = [...s.basic,...s.combo].map(x=>{const a=binding(x.g)||inherited(x.g);return a?`<span class="it"><b>${esc(x.t.replace(' para a ',' ').replace(' o knob',''))}</b> → ${esc(describe(a))}</span>`:'';}).filter(Boolean);
+    return `<div class="orow"><div class="pn" data-part="${p}">${PARTS[p]}</div><div class="items">${items.join('')||'<span class="faint small">Nada configurado</span>'}</div></div>`;
+  }).join('');
+  $('#gpanel').innerHTML = `<h3>${icon('layers')}Resumo da camada “${esc(layer().name)}”</h3>
+    <div class="lead">Tudo o que o macropad faz nesta camada. Clique numa tecla (aqui ou no desenho) para mudar.</div>
+    <div class="overview">${rows}</div>`;
+  document.querySelectorAll('.overview .pn').forEach(n=>n.onclick=()=>{selPart=n.dataset.part;renderPadSel();renderGestures();});
+}
+
+// ======================================================================
+//  Editor de ação
+// ======================================================================
+let ed = null; // {g, a}
+async function openEditor(g){
+  const x = ALL_G[g];
+  ed = {g, a: JSON.parse(JSON.stringify(binding(g) || {type:null})), pairToo:true};
+  $('#eWhere').textContent = `${prof().name} · camada ${L+1} (${layer().name}) · ${PARTS[x.part]}`;
+  $('#eTitle').textContent = x.t;
+  $('#eHow').textContent = x.d;
+  const ih = !binding(g) && inherited(g);
+  if (ih) $('#eHow').textContent += `  Hoje usa a ação do Padrão: ${describe(ih)}.`;
+  $('#eTypes').innerHTML = TYPES.map(t=>`<button class="type" data-t="${t.t}">${icon(t.ic)}<span class="tn">${t.n}</span><span class="td">${t.d}</span></button>`).join('');
+  document.querySelectorAll('.type').forEach(b=>b.onclick=()=>{ if(ed.a.type!==b.dataset.t){ ed.a = defaults(b.dataset.t);} renderEditor(); });
+  $('#eRemove').style.display = binding(g) ? '' : 'none';
+  $('#modal').classList.add('show');
+  renderEditor();
+}
+function defaults(t){
+  const g = ed.g, neg = /ccw$/.test(g);
+  return ({volume:{type:'volume',target:'focused',step:neg?-2:2}, mute:{type:'mute',target:'focused'}, media:{type:'media',key:'play_pause'},
+    mic:{type:'mic',op:'toggle'}, keys:{type:'keys',keys:''}, text:{type:'text',text:''}, run:{type:'run',target:'',args:''},
+    command:{type:'command',command:'',hidden:true}, scroll:{type:'scroll',amount:neg?1:-1}, layer:{type:'layer',op:'next',layer:1},
+    led:{type:'led',mode:2}})[t];
+}
+function seg(key, opts, cur){ return `<div class="seg" data-k="${key}">${opts.map(([v,l])=>`<button data-v="${esc(v)}" class="${String(cur)===String(v)?'sel':''}">${esc(l)}</button>`).join('')}</div>`; }
+async function renderEditor(){
+  document.querySelectorAll('.type').forEach(b=>b.classList.toggle('sel', b.dataset.t===ed.a.type));
+  const a = ed.a, F = $('#eFields');
+  if (!a.type){ $('#eFieldsWrap').style.display='none'; $('#eSave').disabled=true; return; }
+  $('#eFieldsWrap').style.display=''; $('#eSave').disabled=false;
+  const x = ALL_G[ed.g]; let h = '';
+  if (a.type==='volume' || a.type==='mute'){
+    const apps = await api().audio_apps();
+    const known = ['focused','master', ...apps];
+    const custom = known.includes(a.target) ? '' : a.target;
+    h += `<div class="f"><label>De quem?</label>
+      <select id="fTarget"><option value="focused">App em foco (o que está na frente)</option><option value="master">Som geral do Windows</option>
+      ${apps.length?'<optgroup label="Apps tocando som agora">'+apps.map(n=>`<option value="${esc(n)}">${esc(n.replace(/\.exe$/i,''))}</option>`).join('')+'</optgroup>':''}
+      ${custom?`<option value="${esc(custom)}">${esc(custom)}</option>`:''}<option value="__other">Outro programa (digitar o nome)…</option></select>
+      <div class="help">“App em foco” mexe no volume do programa que está na frente. Se ele não toca som, mexe no geral. Para um app que não aparece na lista, abra ele tocando algo ou digite o nome do .exe.</div></div>`;
+    if (a.type==='volume'){
+      const s=+a.step||2;
+      h += `<div class="f"><label>Aumentar ou diminuir?</label>${seg('dir',[['1','Aumentar'],['-1','Diminuir']], s>0?'1':'-1')}</div>
+        <div class="f"><label>Quanto por clique: <span id="stepV">${Math.abs(s)}%</span></label><div class="range"><input type="range" id="fStep" min="1" max="10" value="${Math.abs(s)}"></div></div>`;
+    }
+  } else if (a.type==='media'){
+    h += `<div class="f"><label>Qual?</label>${seg('key',Object.entries(MEDIA),a.key)}</div>`;
+    const pl = await (api().media_players ? api().media_players() : []);
+    const has = pl.some(p=>p.id===a.app);
+    h += `<div class="f"><label>Em qual player?</label><select id="fPlayer">
+      <option value="">O que o Windows escolher (tecla de mídia normal)</option>
+      ${pl.length?'<optgroup label="Players abertos agora">'+pl.map(p=>`<option value="${esc(p.id)}" data-n="${esc(p.name)}">${esc(p.name)}${p.title?' — '+esc(p.title.slice(0,50)):''}${p.playing?' ▶':''}</option>`).join('')+'</optgroup>':''}
+      ${a.app&&!has?`<option value="${esc(a.app)}" data-n="${esc(a.app_name||a.app)}">${esc(a.app_name||a.app)} (fechado agora)</option>`:''}
+      </select>
+      <div class="help">Com um player escolhido, o comando vai sempre para ele, mesmo com vídeo tocando no navegador. Se ele estiver fechado, vale a tecla de mídia normal. Para aparecer aqui, o player precisa estar aberto.</div></div>`;
+  } else if (a.type==='mic'){
+    h += `<div class="f"><label>O que fazer com o microfone?</label>${seg('op',[['toggle','Alternar (mutar/desmutar)'],['mute','Só mutar'],['unmute','Só desmutar']],a.op)}
+      <div class="help">Muta o microfone no Windows, ou seja, em todos os programas ao mesmo tempo. Com o aviso ligado, o LED fica aceso enquanto estiver mutado. Para o Discord, use “Atalho de teclado” com a opção de microfone marcada.</div></div>`;
+  } else if (a.type==='keys'){
+    h += `<div class="f"><label>Qual atalho?</label>
+      <div class="capture" tabindex="0" id="fCap">${a.keys? prettyKeys(a.keys).split(', ').map(c=>c.split('+').map(k=>`<span class="kbd">${esc(k)}</span>`).join(' + ')).join(' , ') : '<span class="muted">Clique aqui e aperte o atalho no teclado</span>'}</div>
+      <div class="help">Dá para capturar só modificadores (ex.: Ctrl+Shift: aperte e solte), Caps Lock, Tab etc. Atalhos com a tecla Windows ou Alt+Tab o próprio Windows pega antes: use um pronto abaixo ou digite no campo avançado (ex.: win+tab).</div>
+      <div class="help">Ou escolha um pronto:</div>
+      <div class="chips">${SHORTCUTS.map(([n,k])=>`<button data-k="${k}">${n}</button>`).join('')}</div>
+      <div class="help" style="margin-top:12px">Avançado: digite direto (vários em sequência separados por vírgula)</div>
+      <input id="fKeys" value="${esc(a.keys)}" placeholder="ex.: ctrl+shift+m"></div>
+      <label class="check"><input type="checkbox" id="fMuteLight" ${a.mute_light?'checked':''}><span><b>Este atalho muta/desmuta o microfone</b> (ex.: Discord)<br><span class="small muted">O LED fica aceso enquanto estiver mutado e apaga ao desmutar. O app só conta os toques: se você mutar pelo próprio Discord, a luz pode inverter.</span></span></label>`;
+  } else if (a.type==='text'){
+    h += `<div class="f"><label>Texto para digitar</label><textarea id="fText" rows="3" placeholder="ex.: Bom dia! Já te respondo.">${esc(a.text)}</textarea>
+      <div class="help">O texto é digitado onde o cursor estiver. Quebras de linha viram Enter.</div></div>`;
+  } else if (a.type==='run'){
+    h += `<div class="f"><label>O que abrir?</label><div class="row2"><input id="fRun" value="${esc(a.target)}" placeholder="https://youtube.com   ou   C:\\Program Files\\…\\app.exe"><button class="btn" id="fBrowse">Procurar…</button></div>
+      <div class="help">Pode ser um site (comece com https://), um programa (.exe), um arquivo ou uma pasta.</div></div>
+      <div class="f"><label>Argumentos <span class="faint">(opcional)</span></label><input id="fArgs" value="${esc(a.args)}" placeholder="deixe vazio se não souber"></div>`;
+  } else if (a.type==='command'){
+    h += `<div class="f"><label>Comando do PowerShell</label><textarea id="fCmd" rows="3" placeholder="ex.: Start-Process notepad">${esc(a.command)}</textarea></div>
+      <label class="check"><input type="checkbox" id="fHidden" ${a.hidden!==false?'checked':''}><span><b>Rodar escondido</b><br><span class="small muted">Desmarque para ver a janela do PowerShell (bom para testar).</span></span></label>`;
+  } else if (a.type==='scroll'){
+    const n=+a.amount||1;
+    h += `<div class="f"><label>Para onde?</label>${seg('sdir',[['1','Para cima'],['-1','Para baixo']], n>0?'1':'-1')}</div>
+      <div class="f"><label>Linhas por clique: <span id="scrV">${Math.abs(n)}</span></label><div class="range"><input type="range" id="fScr" min="1" max="10" value="${Math.abs(n)}"></div></div>`;
+  } else if (a.type==='layer'){
+    const opts=[['next','Próxima camada'],['prev','Camada anterior'], ...prof().layers.map((l,i)=>[`set:${i+1}`,`Ir para ${i+1}. ${l.name}`])];
+    const cur = a.op==='set'?`set:${a.layer}`:a.op;
+    h += `<div class="f"><label>Para qual camada?</label><select id="fLayer">${opts.map(([v,l])=>`<option value="${v}" ${v===cur?'selected':''}>${esc(l)}</option>`).join('')}</select>
+      <div class="help">“Próxima” dá a volta: depois da última camada, volta para a primeira.</div></div>`;
+  } else if (a.type==='led'){
+    h += `<div class="f"><label>Modo</label>${seg('mode',Object.entries(LEDN),a.mode)}<div class="help">Vale até trocar de camada (aí volta o LED da camada).</div></div>`;
+  }
+  if (x.pair && ['volume','scroll'].includes(a.type)){
+    h += `<label class="check"><input type="checkbox" id="fPair" ${ed.pairToo?'checked':''}><span><b>Configurar o giro contrário junto</b><br><span class="small muted">Coloca a mesma ação, invertida, em “${esc(ALL_G[x.pair].t)}”. Recomendado.</span></span></label>`;
+  }
+  F.innerHTML = h;
+  wireEditor();
+  updatePreview();
+}
+function wireEditor(){
+  const a = ed.a, on = (id, ev, fn) => { const e=$(id); if(e) e[ev]=fn; };
+  document.querySelectorAll('#eFields .seg').forEach(s=>s.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    const k=s.dataset.k, v=b.dataset.v;
+    if (k==='dir') a.step = Math.abs(+a.step||2) * +v;
+    else if (k==='sdir') a.amount = Math.abs(+a.amount||1) * +v;
+    else if (k==='mode') a.mode = +v;
+    else a[k]=v;
+    s.querySelectorAll('button').forEach(x=>x.classList.toggle('sel',x===b)); updatePreview();
+  }));
+  on('#fTarget','onchange', e=>{ if(e.target.value==='__other'){ const n=prompt('Nome do programa (como aparece no Gerenciador de Tarefas), ex.: Spotify.exe'); if(n){a.target=n.trim();} renderEditor(); return;} a.target=e.target.value; updatePreview(); });
+  if ($('#fTarget')) $('#fTarget').value = a.target;
+  on('#fPlayer','onchange', e=>{ const o=e.target.selectedOptions[0]; a.app=e.target.value; if(a.app){a.app_name=o.dataset.n;} else {delete a.app_name;} updatePreview(); });
+  if ($('#fPlayer')) $('#fPlayer').value = a.app||'';
+  on('#fStep','oninput', e=>{ a.step = Math.sign(+a.step||1) * +e.target.value; $('#stepV').textContent=e.target.value+'%'; updatePreview(); });
+  on('#fScr','oninput', e=>{ a.amount = Math.sign(+a.amount||1) * +e.target.value; $('#scrV').textContent=e.target.value; updatePreview(); });
+  on('#fKeys','oninput', e=>{ a.keys=e.target.value; updatePreview(); });
+  on('#fText','oninput', e=>{ a.text=e.target.value; updatePreview(); });
+  on('#fRun','oninput', e=>{ a.target=e.target.value; updatePreview(); });
+  on('#fArgs','oninput', e=>{ a.args=e.target.value; });
+  on('#fCmd','oninput', e=>{ a.command=e.target.value; updatePreview(); });
+  on('#fMuteLight','onchange', e=>{ if(e.target.checked) a.mute_light=true; else delete a.mute_light; updatePreview(); });
+  on('#fHidden','onchange', e=>{ a.hidden=e.target.checked; });
+  on('#fPair','onchange', e=>{ ed.pairToo=e.target.checked; });
+  on('#fLayer','onchange', e=>{ const v=e.target.value; if(v.startsWith('set:')){a.op='set';a.layer=+v.slice(4);} else {a.op=v;} updatePreview(); });
+  on('#fBrowse','onclick', async()=>{ const p=await api().browse_file(); if(p){a.target=p; $('#fRun').value=p; updatePreview();} });
+  document.querySelectorAll('#eFields .chips button').forEach(b=>b.onclick=()=>{ a.keys=b.dataset.k; renderEditor(); });
+  const cap = $('#fCap');
+  if (cap){
+    let held = [];  // modificadores apertados (para atalhos só de modificador, ex.: Ctrl+Shift)
+    const MODK = {ControlLeft:'ctrl',ControlRight:'ctrl',ShiftLeft:'shift',ShiftRight:'shift',AltLeft:'alt',AltRight:'alt',MetaLeft:'win',MetaRight:'win'};
+    const ORDER = ['ctrl','shift','alt','win'];
+    const done = keys => { a.keys = keys; renderEditor(); setTimeout(()=>$('#fCap')?.focus(),0); };
+    cap.onkeydown = e => {
+      e.preventDefault(); e.stopPropagation();
+      if (MODK[e.code]){ if(!held.includes(MODK[e.code])) held.push(MODK[e.code]);
+        cap.innerHTML = held.sort((x,y)=>ORDER.indexOf(x)-ORDER.indexOf(y)).map(k=>`<span class="kbd">${esc(prettyKeys(k))}</span>`).join(' + ')+' <span class="muted">+ …</span>'; return; }
+      const mods = []; if(e.ctrlKey)mods.push('ctrl'); if(e.shiftKey)mods.push('shift'); if(e.altKey)mods.push('alt'); if(e.metaKey)mods.push('win');
+      const k = keyName(e); if(!k) return;
+      held = []; done([...mods,k].join('+'));
+    };
+    cap.onkeyup = e => {
+      e.preventDefault();
+      if (MODK[e.code] && held.length){ const ks = held.slice(); held = []; done(ks.join('+')); }
+    };
+    cap.onblur = () => { held = []; };
+  }
+}
+function keyName(e){
+  const c = e.code;
+  if (/^Key[A-Z]$/.test(c)) return c.slice(3).toLowerCase();
+  if (/^Digit\d$/.test(c)) return c.slice(5);
+  if (/^F\d{1,2}$/.test(c)) return c.toLowerCase();
+  if (/^Numpad\d$/.test(c)) return 'num'+c.slice(6);
+  const m = {CapsLock:'capslock',NumLock:'numlock',ScrollLock:'scrolllock',Pause:'pause',ContextMenu:'apps',Backquote:'`',IntlBackslash:'\\',
+    NumpadAdd:'numadd',NumpadSubtract:'numsub',NumpadMultiply:'nummul',NumpadDivide:'numdiv',NumpadDecimal:'numdec',NumpadEnter:'enter',
+    Enter:'enter',Escape:'esc',Tab:'tab',Space:'space',Backspace:'backspace',Delete:'delete',Insert:'insert',Home:'home',End:'end',
+    PageUp:'pgup',PageDown:'pgdn',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',PrintScreen:'printscreen',
+    Minus:'-',Equal:'=',Comma:'comma',Period:'.',Slash:'/',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Backslash:'\\'};
+  return m[c] || null;
+}
+function valid(a){
+  if (!a.type) return 'Escolha uma ação.';
+  if (a.type==='keys' && !a.keys) return 'Escolha ou capture um atalho.';
+  if (a.type==='text' && !a.text) return 'Escreva o texto.';
+  if (a.type==='run' && !a.target) return 'Diga o que abrir.';
+  if (a.type==='command' && !a.command) return 'Escreva o comando.';
+  return '';
+}
+function updatePreview(){
+  const v = valid(ed.a), x = ALL_G[ed.g];
+  $('#ePreview').innerHTML = v ? `<span class="muted">${v}</span>` : `Resumo: ao <b>${esc(x.t.toLowerCase())}</b> (${PARTS[x.part]}), o macropad vai <b>${esc(describe(ed.a).charAt(0).toLowerCase()+describe(ed.a).slice(1))}</b>.`;
+  $('#eSave').disabled = !!v; $('#eTest').disabled = !!v;
+}
+function closeEditor(){ $('#modal').classList.remove('show'); ed=null; }
+$('#eClose').onclick = closeEditor;
+$('#modal').onclick = e => { if (e.target.id==='modal') closeEditor(); };
+$('#eTest').onclick = () => { api().test_action(ed.a); toast('Ação executada'); };
+$('#eRemove').onclick = () => { delete layer().bindings[ed.g]; closeEditor(); save('Gesto sem ação'); renderGestures(); renderPadLabels(); };
+$('#eSave').onclick = () => {
+  const b = layer().bindings = layer().bindings || {}, a = ed.a, x = ALL_G[ed.g];
+  b[ed.g] = a;
+  if (x.pair && ed.pairToo && ['volume','scroll'].includes(a.type)){
+    const o = JSON.parse(JSON.stringify(a)); if(o.type==='volume') o.step = -(+a.step); else o.amount = -(+a.amount);
+    b[x.pair] = o;
+  }
+  closeEditor(); save('Salvo ✔'); renderGestures(); renderPadLabels();
+};
+
+// ======================================================================
+//  Editar perfil
+// ======================================================================
+async function openProfile(){
+  const p = prof(), isDef = P===0;
+  $('#pmTitle').textContent = isDef ? 'Perfil Padrão' : 'Editar perfil';
+  $('#pmSub').textContent = isDef ? 'Vale quando nenhum outro perfil combina com o programa em foco.' : 'Este perfil liga sozinho quando um destes programas estiver na frente.';
+  $('#pmDelete').style.display = isDef ? 'none' : '';
+  let h = `<div class="f"><label>Nome</label><input id="pmName" value="${esc(p.name)}"></div>`;
+  if (!isDef){
+    const apps = await api().window_apps();
+    h += `<div class="f"><label>Programas que ativam este perfil</label>
+      <div class="chips" id="pmApps">${(p.apps||[]).map(a=>`<button data-rm="${esc(a)}" title="Remover">${esc(a)} ✕</button>`).join('') || '<span class="faint small">Nenhum ainda</span>'}</div>
+      <div class="row2" style="margin-top:10px"><select id="pmPick"><option value="">Escolher um programa aberto…</option>${apps.map(a=>`<option>${esc(a)}</option>`).join('')}</select><button class="btn" id="pmAdd">Adicionar</button></div>
+      <div class="help">Não está na lista? Abra o programa e reabra esta janela. Ou digite o nome do .exe:</div>
+      <div class="row2"><input id="pmTyped" placeholder="ex.: obs64.exe"><button class="btn" id="pmAdd2">Adicionar</button></div></div>
+      <label class="check"><input type="checkbox" id="pmInh" ${p.inherit!==false?'checked':''}><span><b>Gestos vazios usam o Padrão</b><br><span class="small muted">Assim você só configura o que muda para este programa; o resto continua igual.</span></span></label>`;
+  }
+  $('#pmFields').innerHTML = h;
+  $('#pmName').oninput = e => { p.name = e.target.value || 'Sem nome'; renderProfiles(); $('#pTitle').textContent=p.name; save(); };
+  const add = n => { n=(n||'').trim(); if(!n) return; if(!/\.exe$/i.test(n)) n+='.exe'; p.apps=p.apps||[]; if(!p.apps.includes(n)) p.apps.push(n); save('App adicionado'); openProfile(); renderProfiles(); renderHead(); };
+  if (!isDef){
+    $('#pmAdd').onclick = () => add($('#pmPick').value);
+    $('#pmAdd2').onclick = () => add($('#pmTyped').value);
+    document.querySelectorAll('#pmApps [data-rm]').forEach(b=>b.onclick=()=>{ p.apps=p.apps.filter(a=>a!==b.dataset.rm); save('App removido'); openProfile(); renderProfiles(); renderHead(); });
+    $('#pmInh').onchange = e => { p.inherit = e.target.checked; save(); renderAll(); };
+  }
+  $('#pmodal').classList.add('show');
+}
+$('#btnProfOpts').onclick = openProfile;
+$('#pmClose').onclick = $('#pmOk').onclick = () => $('#pmodal').classList.remove('show');
+$('#pmDelete').onclick = () => { if(!confirm(`Apagar o perfil “${prof().name}”?`)) return; cfg.profiles.splice(P,1); P=0; L=0; $('#pmodal').classList.remove('show'); save('Perfil apagado'); renderAll(); };
+$('#btnAddProfile').onclick = () => {
+  cfg.profiles.push({name:'Novo perfil', apps:[], inherit:true, layers:[{name:'Camada 1', led:1, bindings:{}}]});
+  P = cfg.profiles.length-1; L=0; selPart=null; save('Perfil criado'); showView('edit'); renderAll(); openProfile();
+};
+
+// ======================================================================
+//  Cabeçalho, views, ajustes
+// ======================================================================
+function renderHead(){
+  const p = prof();
+  $('#pTitle').textContent = p.name;
+  $('#pSub').textContent = P===0 ? 'Funciona em qualquer programa que não tenha perfil próprio.' :
+    `Liga sozinho quando ${(p.apps||[]).length? p.apps.join(', ') : '(nenhum app escolhido ainda)'} estiver na frente.` + (p.inherit!==false?' Gestos vazios usam o Padrão.':'');
+}
+function renderAll(){ renderProfiles(); renderHead(); renderLayers(); renderPadLabels(); renderPadSel(); renderGestures(); }
+function showView(v){
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('show', x.id==='v-'+v));
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('sel', b.dataset.view===v));
+  if (v==='settings') renderSettings();
+}
+document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>showView(b.dataset.view));
+$('#btnGuideGo').onclick = () => { showView('edit'); if(!cfg.seen_tour){cfg.seen_tour=true; save('');} };
+
+function sw(id, on, fn){ const e=$(id); e.classList.toggle('on',!!on); e.onclick=async()=>{ const v=!e.classList.contains('on'); e.classList.toggle('on',v); await fn(v); }; }
+async function renderSettings(){
+  sw('#swMic', cfg.led.mic_alert!==false, v=>{cfg.led.mic_alert=v; save();});
+  sw('#swLayer', cfg.led.layer_flash!==false, v=>{cfg.led.layer_flash=v; save();});
+  sw('#swStart', await api().get_startup(), async v=>{ const r=await api().set_startup(v); $('#swStart').classList.toggle('on',r); toast(r?'Vai abrir junto com o Windows':'Não abre mais com o Windows'); });
+  sw('#swPause', live.paused, async v=>{ await api().set_paused(v); });
+}
+document.querySelectorAll('[data-led]').forEach(b=>b.onclick=async()=>{ await api().led_preview(+b.dataset.led); toast('Olhe o macropad'); setTimeout(()=>api().led_preview(-1),3000); });
+$('#btnFolder').onclick = () => api().open_config_folder();
+$('#btnReset').onclick = async () => { if(!confirm('Trocar TODA a configuração pela padrão? Seus perfis e camadas serão perdidos.')) return; cfg = await api().reset_config(); P=0;L=0;selPart=null; renderAll(); toast('Configuração padrão restaurada'); };
+$('#btnProgram').onclick = async () => { if(!confirm('Gravar F13–F18 nas teclas do macropad? Isso substitui o que estiver gravado nele.')) return; const r = await api().program_device(); toast(r.ok?'Macropad gravado ✔':'Erro: '+r.error); };
+$('#btnPause').onclick = async () => { await api().set_paused(!live.paused); };
+
+// ======================================================================
+//  Ao vivo
+// ======================================================================
+const GNAME = g => { const x=ALL_G[g]; return x? `${PARTS[x.part]} · ${x.t}` : g; };
+async function poll(){
+  try{
+    const s = await api().get_state(); const prev = live; live = s;
+    const c = $('#stConn');
+    c.innerHTML = s.connected ? '<span class="dot ok"></span>Macropad conectado' : '<span class="dot bad"></span>Macropad desconectado';
+    const lp = cfg.profiles[s.profile_idx] || cfg.profiles[0], ll = lp.layers[Math.min(s.layer, lp.layers.length-1)];
+    $('#stNow').innerHTML = `Agora: <b>${esc(lp.name)}</b> · camada ${s.layer+1} <span class="muted">(${esc(ll?.name||'')})</span>${s.fg_exe?` · <span class="muted">em foco: ${esc(s.fg_exe)}</span>`:''}`;
+    const m = $('#stMic'); m.style.display = s.mic_muted ? '' : 'none'; m.innerHTML = '<span class="dot warn"></span>Microfone mutado';
+    const pb = $('#btnPause'); pb.classList.toggle('on', s.paused); pb.innerHTML = s.paused ? '▶ Retomar' : '❚❚ Pausar';
+    if (prev.profile_idx!==s.profile_idx || prev.layer!==s.layer){ renderProfiles(); renderLayers(); }
+    // teclas apertadas
+    document.querySelectorAll('#pad .part').forEach(g=>{ const p=g.dataset.part; g.classList.toggle('down', s.pressed.includes(p)); });
+    ['cw','ccw'].forEach(d=>{ const on=s.pressed.includes(d); $('#arr-'+d)?.classList.toggle('flash',on); $('#ah-'+d)?.classList.toggle('flash',on); });
+    // último gesto
+    if (s.last.seq !== lastSeq){
+      const first = lastSeq===-1; lastSeq = s.last.seq;
+      if (!first && s.last.gesture){
+        const lv = $('#live');
+        lv.classList.add('hit'); clearTimeout(lv._t); lv._t=setTimeout(()=>lv.classList.remove('hit'),900);
+        lv.querySelector('.t1').textContent = GNAME(s.last.gesture);
+        lv.querySelector('.t2').textContent = s.last.desc ? '→ '+s.last.desc : '→ sem ação nesta camada (clique na tecla para definir)';
+        const row = document.querySelector(`.g[data-g="${CSS.escape(s.last.gesture)}"]`);
+        if (row){ row.classList.add('flash'); setTimeout(()=>row.classList.remove('flash'),700); }
+      }
+    }
+  }catch(e){}
+  setTimeout(poll, 120);
+}
+
+// ======================================================================
+//  Início
+// ======================================================================
+window.addEventListener('pywebviewready', async () => {
+  cfg = await api().get_config();
+  cfg.led = cfg.led || {};
+  buildPad(); renderAll();
+  if (!cfg.seen_tour) showView('guide');
+  poll();
+});
+// fora do app (navegador comum): usa dados de mentira para testar a tela
+setTimeout(() => {
+  if (window.pywebview || !window.__MOCK_CFG) return;
+  const c = JSON.parse(JSON.stringify(window.__MOCK_CFG)); let seq = 0;
+  const pressed = [];
+  window.pywebview = { api: {
+    get_config: async () => c, save_config: async () => true, reset_config: async () => c,
+    get_state: async () => ({connected:true, paused:false, profile_idx:0, layer:0, fg_exe:'zen.exe', pressed, last:{gesture:'b1.tap', desc:'Play/Pause', seq}, mic_muted:false}),
+    audio_apps: async () => ['Discord.exe','zen.exe','Spotify.exe'], window_apps: async () => ['zen.exe','Discord.exe','obs64.exe'],
+    test_action: async () => true, browse_file: async () => '', program_device: async () => ({ok:true}), led_preview: async () => true,
+    get_startup: async () => false, set_startup: async v => v, open_config_folder: async () => true, set_paused: async v => v,
+  }};
+  window.__mockPress = (g, p) => { seq++; pressed.splice(0, pressed.length, ...(p ? [p] : [])); };
+  window.dispatchEvent(new Event('pywebviewready'));
+}, 800);
+document.addEventListener('keydown', e => { if (e.key==='Escape'){ closeEditor(); $('#pmodal').classList.remove('show'); } });
+</script>
+</body>
+</html>
