@@ -15,6 +15,9 @@ aparelho uma vez e, a partir daí, decide tudo no PC:
 - **Camadas e perfis por app**: o perfil muda sozinho conforme a janela ativa.
 - **Luz de mudo**: os LEDs ficam apagados e acendem só enquanto o microfone (ou o Discord,
   por atalho) está mutado.
+- **Modo sem app**: ao fechar, pausar ou desligar o Windows, o app grava no próprio
+  macropad ações fixas (atalhos e teclas de mídia), que funcionam sem programa nenhum,
+  até em outro PC. Ao abrir, ele volta para F13–F18 e o modo completo.
 - Ícone na bandeja, janela de configuração (pywebview/WebView2) e opção de iniciar com o Windows.
 
 ## Requisitos
@@ -37,7 +40,10 @@ Na primeira vez, use o botão de gravar no app para programar F13–F18 no macro
 (ou rode `.venv\Scripts\python tools\program_fkeys.py`). Se o app do fabricante for usado
 depois, ele sobrescreve as teclas e é preciso gravar de novo.
 
-A configuração fica em `%APPDATA%\MacroPad\config.json`.
+A configuração fica em `%APPDATA%\MacroPad\config.json`. As ações do modo sem app ficam
+em `standalone.keys`, uma por peça (`b1`, `b2`, `b3`, `ccw`, `knob`, `cw`): um atalho
+(`"ctrl+shift+m"`, até 5 separados por vírgula) ou uma tecla de mídia (`"media:play_pause"`,
+`media:next`, `media:prev`, `media:stop`, `media:volume_up`, `media:volume_down`, `media:volume_mute`).
 
 ## Como funciona
 

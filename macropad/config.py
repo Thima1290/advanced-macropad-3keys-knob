@@ -32,6 +32,12 @@ def A(type_, **kw):
 DEFAULT = {
     "version": 1,
     "led": {"mic_alert": True, "layer_flash": True},
+    # modo sem app: gravado no próprio macropad quando o app fecha/pausa (como no app original)
+    "standalone": {
+        "enabled": True,
+        "keys": {"b1": "ctrl+shift+m", "b2": "ctrl+shift+d", "b3": "printscreen",
+                 "ccw": "media:prev", "knob": "media:play_pause", "cw": "media:next"},
+    },
     "profiles": [
         {
             "name": "Padrão",
@@ -102,6 +108,7 @@ def load():
             cfg = json.load(f)
         if cfg.get("profiles"):
             cfg.setdefault("led", copy.deepcopy(DEFAULT["led"]))
+            cfg.setdefault("standalone", copy.deepcopy(DEFAULT["standalone"]))
             return cfg
     except FileNotFoundError:
         pass

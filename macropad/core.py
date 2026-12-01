@@ -68,10 +68,30 @@ class Core:
         threading.Thread(target=self._watch, name="watch", daemon=True).start()
         self.hook.start()
         self._update_led_base()
+        threading.Thread(target=self.set_hw_mode, args=("app",), daemon=True).start()
 
     def stop(self):
         self.hook.stop()
         self.leds.stop()
+        self.set_hw_mode("standalone")
+
+    # ---------- o que fica gravado no macropad ----------
+    def standalone_on(self):
+        st = self.cfg.get("standalone", {})
+        return bool(st.get("enabled") and st.get("keys"))
+
+    def set_hw_mode(self, mode):
+        """'app' = F13..F18 (o app decide tudo); 'standalone' = ações fixas que funcionam sem o app."""
+        if not self.standalone_on():
+            return
+        try:
+            if mode == "standalone":
+                Device().program_standalone(self.cfg["standalone"]["keys"])
+            else:
+                Device().program_fkeys()
+            self._log(f"macropad gravado: {mode}")
+        except Exception as e:
+            self._log(f"falha ao gravar {mode}: {e}")
 
     def reload(self):
         self.cfg = config.load()
@@ -82,6 +102,8 @@ class Core:
     def set_paused(self, p):
         self.paused = p
         self.hook.enabled = not p
+        # pausado = macropad volta a funcionar sozinho (modo sem app)
+        threading.Thread(target=self.set_hw_mode, args=("standalone" if p else "app",), daemon=True).start()
         self.on_status()
 
     # ---------- perfis / camadas ----------
@@ -233,11 +255,13 @@ class Core:
                 self._update_mute_light()
                 c = is_connected()
                 if c != was_connected:
-                    was_connected = c
+                    prev, was_connected = was_connected, c
                     self.connected = c
                     if c:
                         self.leds._current = None
                         self.leds._wake.set()
+                        if prev is False and not self.paused:
+                            self.set_hw_mode("app")  # replugou (pode ter vindo de outro PC)
                     self.on_status()
             time.sleep(0.3)
 

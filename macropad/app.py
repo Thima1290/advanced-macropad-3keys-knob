@@ -97,6 +97,8 @@ class App:
               checked=lambda it: self.core.paused),
             M("Iniciar com o Windows", lambda i, it: (set_startup(not startup_enabled()), self.icon.update_menu()),
               checked=lambda it: startup_enabled()),
+            M("Modo sem app ao fechar", lambda i, it: self._toggle_standalone(),
+              checked=lambda it: self.core.standalone_on()),
             pystray.Menu.SEPARATOR,
             M("Sair", lambda i, it: self.quit()),
         )
@@ -120,7 +122,33 @@ class App:
         self.icon.stop()
         self.window.destroy()
 
+    def _toggle_standalone(self):
+        from . import config
+        st = self.core.cfg.setdefault("standalone", {})
+        st["enabled"] = not st.get("enabled", False)
+        config.save(self.core.cfg)
+        self.icon.update_menu()
+
+    def _watch_shutdown(self):
+        """Janela invisível que avisa quando o Windows vai desligar/sair: grava o modo sem app."""
+        import win32con
+        import win32gui
+
+        def proc(hwnd, msg, wp, lp):
+            if msg == win32con.WM_QUERYENDSESSION:
+                self.core.set_hw_mode("standalone")
+                return True
+            return win32gui.DefWindowProc(hwnd, msg, wp, lp)
+
+        wc = win32gui.WNDCLASS()
+        wc.lpszClassName = "MacroPadShutdownWatch"
+        wc.lpfnWndProc = proc
+        win32gui.RegisterClass(wc)
+        win32gui.CreateWindow(wc.lpszClassName, "MacroPadShutdownWatch", 0, 0, 0, 0, 0, 0, 0, 0, None)
+        win32gui.PumpMessages()
+
     def run(self):
+        threading.Thread(target=self._watch_shutdown, name="desligar", daemon=True).start()
         self.core.start()
         self.icon.run_detached()
         webview.start(debug="--debug" in sys.argv)
