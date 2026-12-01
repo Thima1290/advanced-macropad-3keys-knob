@@ -855,7 +855,16 @@ async function poll(){
     $('#stNow').innerHTML = `Agora: <b>${esc(lp.name)}</b> · camada ${s.layer+1} <span class="muted">(${esc(ll?.name||'')})</span>${s.fg_exe?` · <span class="muted">em foco: ${esc(s.fg_exe)}</span>`:''}`;
     const m = $('#stMic'); m.style.display = s.mic_muted ? '' : 'none'; m.innerHTML = '<span class="dot warn"></span>Microfone mutado';
     const pb = $('#btnPause'); pb.classList.toggle('on', s.paused); pb.innerHTML = s.paused ? '▶ Retomar' : '❚❚ Pausar';
-    if (prev.profile_idx!==s.profile_idx || prev.layer!==s.layer){ renderProfiles(); renderLayers(); }
+    if (prev.profile_idx!==s.profile_idx || prev.layer!==s.layer){
+      // trocou de camada no macropad: a tela passa a mostrar essa camada
+      // (menos com uma janela de edição aberta, para não trocar o que está sendo editado)
+      const editing = $('#modal').classList.contains('show') || $('#pmodal').classList.contains('show');
+      if (prev.layer!==s.layer && !editing && cfg.profiles[s.profile_idx]){
+        if (P!==s.profile_idx) selPart = null;
+        P = s.profile_idx; L = Math.min(s.layer, prof().layers.length-1);
+        renderAll();
+      } else { renderProfiles(); renderLayers(); }
+    }
     // teclas apertadas
     document.querySelectorAll('#pad .part').forEach(g=>{ const p=g.dataset.part; g.classList.toggle('down', s.pressed.includes(p)); });
     ['cw','ccw'].forEach(d=>{ const on=s.pressed.includes(d); $('#arr-'+d)?.classList.toggle('flash',on); $('#ah-'+d)?.classList.toggle('flash',on); });
