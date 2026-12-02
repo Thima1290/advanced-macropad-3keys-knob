@@ -57,6 +57,45 @@ def set_startup(on):
                 pass
 
 
+BOOT_NAME = "MacroPad sem app"
+
+
+def set_boot_standalone(on):
+    """Ao entrar no Windows, grava o modo sem app (se o app não abrir junto).
+    Garante que o macropad funcione mesmo se o PC desligou sem o app gravar."""
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+        if on:
+            cmd = startup_cmd().replace(" --hidden", " --standalone")
+            winreg.SetValueEx(k, BOOT_NAME, 0, winreg.REG_SZ, cmd)
+        else:
+            try:
+                winreg.DeleteValue(k, BOOT_NAME)
+            except OSError:
+                pass
+
+
+def boot_standalone():
+    """Modo '--standalone': grava as ações fixas e sai (não abre o app)."""
+    import time
+    from . import config
+    from .device import Device
+    time.sleep(3)  # dá tempo do app abrir, se ele também inicia com o Windows
+    k32 = ctypes.windll.kernel32
+    h = k32.OpenMutexW(0x00100000, False, "MacroPad_SingleInstance")  # SYNCHRONIZE
+    if h:
+        k32.CloseHandle(h)
+        return  # app aberto: ele cuida do macropad
+    cfg = config.load()
+    st = cfg.get("standalone", {})
+    if st.get("enabled") and st.get("keys"):
+        for _ in range(5):  # o USB pode ainda estar subindo
+            try:
+                Device().program_standalone(st["keys"])
+                return
+            except Exception:
+                time.sleep(2)
+
+
 class App:
     def __init__(self, show=False):
         self.quitting = False
@@ -69,6 +108,10 @@ class App:
         self.window.events.closing += self._on_closing
         self.window.events.shown += self._apply_icon
         self.icon = pystray.Icon(APP_NAME, make_icon(), APP_NAME, menu=self._menu())
+        try:
+            set_boot_standalone(self.core.standalone_on())
+        except OSError:
+            pass
 
     def _on_closing(self):
         if self.quitting:
@@ -127,6 +170,10 @@ class App:
         st = self.core.cfg.setdefault("standalone", {})
         st["enabled"] = not st.get("enabled", False)
         config.save(self.core.cfg)
+        try:
+            set_boot_standalone(self.core.standalone_on())
+        except OSError:
+            pass
         self.icon.update_menu()
 
     def _watch_shutdown(self):
@@ -136,9 +183,13 @@ class App:
 
         def proc(hwnd, msg, wp, lp):
             if msg == win32con.WM_QUERYENDSESSION:
+                self.core._log("Windows desligando/saindo")
                 self.core.set_hw_mode("standalone")
                 return True
             return win32gui.DefWindowProc(hwnd, msg, wp, lp)
+
+        # pede para ser avisado entre os primeiros no desligamento
+        ctypes.windll.kernel32.SetProcessShutdownParameters(0x3FF, 0)
 
         wc = win32gui.WNDCLASS()
         wc.lpszClassName = "MacroPadShutdownWatch"
@@ -160,6 +211,9 @@ def main():
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("MacroPad.App")
     except Exception:
         pass
+    if "--standalone" in sys.argv:
+        boot_standalone()
+        return
     appicon.ensure_ico()
     mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "MacroPad_SingleInstance")
     if ctypes.windll.kernel32.GetLastError() == 183:

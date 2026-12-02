@@ -7,6 +7,7 @@ Protocolo confirmado no app original (MINI KeyBoard) e em testes neste aparelho:
 - LED:                  A1 01 · B0 18 <modo>  (AA A1 grava na flash; sem ele muda só na hora)
   modos: 0 = apagado, 1 = cor aleatória ao apertar, 2 = os 3 alternando cores
 """
+import ctypes
 import threading
 import time
 
@@ -50,17 +51,26 @@ class Device:
     _lock = threading.Lock()
 
     def _write_all(self, packets, gap=0.004):
-        with self._lock:
-            h = hid.device()
-            h.open_path(find_path())
-            try:
-                for p in packets:
-                    buf = bytes([REPORT_ID, *p]).ljust(65, b"\0")
-                    if h.write(buf) < 0:
-                        raise IOError("Falha ao escrever no macropad")
-                    time.sleep(gap)
-            finally:
-                h.close()
+        # trava entre processos também (o app e o "modo sem app" do login podem gravar juntos)
+        k32 = ctypes.windll.kernel32
+        k32.CreateMutexW.restype = ctypes.c_void_p
+        mtx = k32.CreateMutexW(None, False, "MacroPad_DeviceWrite")
+        k32.WaitForSingleObject(ctypes.c_void_p(mtx), 5000)
+        try:
+            with self._lock:
+                h = hid.device()
+                h.open_path(find_path())
+                try:
+                    for p in packets:
+                        buf = bytes([REPORT_ID, *p]).ljust(65, b"\0")
+                        if h.write(buf) < 0:
+                            raise IOError("Falha ao escrever no macropad")
+                        time.sleep(gap)
+                finally:
+                    h.close()
+        finally:
+            k32.ReleaseMutex(ctypes.c_void_p(mtx))
+            k32.CloseHandle(ctypes.c_void_p(mtx))
 
     def set_led(self, mode: int, persist: bool = False):
         pk = [[0xA1, 0x01], [0xB0, 0x18, mode & 0xFF]]
