@@ -107,11 +107,17 @@ class App:
             background_color="#0f1117")
         self.window.events.closing += self._on_closing
         self.window.events.shown += self._apply_icon
+        self.window.events.minimized += self._on_minimized
         self.icon = pystray.Icon(APP_NAME, make_icon(), APP_NAME, menu=self._menu())
         try:
             set_boot_standalone(self.core.standalone_on())
         except OSError:
             pass
+
+    def _on_minimized(self):
+        # minimizar = ir para a bandeja (some da barra de tarefas), se a opção estiver ligada
+        if self.core.cfg.get("ui", {}).get("minimize_to_tray", True):
+            self.window.hide()
 
     def _on_closing(self):
         if self.quitting:
