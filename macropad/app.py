@@ -32,6 +32,23 @@ def set_window_icon(hwnd, ico):
             u.SendMessageW(hwnd, 0x80, which, h)
 
 
+def free_port():
+    """Porta livre para a janela. A faixa 42000–42999 fica longe das portas que o
+    Edge/WebView2 bloqueia (ERR_UNSAFE_PORT); a porta aleatória do pywebview às vezes caía nelas."""
+    import random
+    import socket
+    ports = list(range(42000, 43000))
+    random.shuffle(ports)
+    for p in ports:
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", p))
+                return p
+            except OSError:
+                continue
+    return None  # deixa o pywebview escolher
+
+
 def startup_cmd():
     pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
     return f'"{pyw}" "{os.path.join(os.path.dirname(HERE), "MacroPad.pyw")}" --hidden'
@@ -208,7 +225,7 @@ class App:
         threading.Thread(target=self._watch_shutdown, name="desligar", daemon=True).start()
         self.core.start()
         self.icon.run_detached()
-        webview.start(debug="--debug" in sys.argv)
+        webview.start(debug="--debug" in sys.argv, http_port=free_port())
 
 
 def main():
