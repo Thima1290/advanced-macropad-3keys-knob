@@ -1,4 +1,4 @@
-"""Funções que a tela (HTML) chama via window.pywebview.api.*"""
+"""Funções que a tela (HTML) chama; rodam no motor e chegam pela conexão com a janela (ui.py)."""
 import os
 import time
 
@@ -55,7 +55,6 @@ class Api:
             "pressed": sorted(c.pressed),
             "last": c.last_gesture,
             "mic_muted": c.mic_muted,
-            "visible": self._app.is_visible(),
             "now": time.time(),
         }
 
@@ -92,9 +91,9 @@ class Api:
 
         user32.EnumWindows(cb, 0)
         names = set()
-        me = os.getpid()
+        mine = {os.getpid(), self._app.ui_pid}
         for pid in pids:
-            if pid == me:
+            if pid in mine:
                 continue
             try:
                 n = psutil.Process(pid).name()
@@ -109,11 +108,6 @@ class Api:
     def test_action(self, action):
         self._core.jobs.put(("teste", action))
         return True
-
-    def browse_file(self):
-        import webview
-        r = self._app.window.create_file_dialog(webview.OPEN_DIALOG)
-        return r[0] if r else ""
 
     def program_device(self):
         try:
@@ -142,8 +136,4 @@ class Api:
 
     def open_config_folder(self):
         os.startfile(config.CONFIG_DIR)
-        return True
-
-    def hide(self):
-        self._app.window.hide()
         return True

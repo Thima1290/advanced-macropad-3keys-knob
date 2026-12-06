@@ -10,12 +10,12 @@ from pycaw.pycaw import AudioUtilities
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 
 
-def foreground_exe(ignore_pid=None):
+def foreground_exe(ignore_pids=()):
     """Nome do .exe da janela ativa (minúsculo). Retorna "" para a própria janela do app."""
     hwnd = user32.GetForegroundWindow()
     pid = wintypes.DWORD()
     user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-    if ignore_pid and pid.value == ignore_pid:
+    if pid.value in ignore_pids:
         return ""
     try:
         return psutil.Process(pid.value).name().lower()

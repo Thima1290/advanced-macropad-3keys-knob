@@ -1,12 +1,18 @@
-"""Ponto de entrada: ícone na bandeja + núcleo + janela (pywebview/WebView2)."""
+"""Ponto de entrada: motor (teclas, bandeja, LEDs) + janela de configuração sob demanda.
+
+A janela (pywebview/WebView2) roda em outro processo (ui.py), que só existe enquanto ela está
+aberta: com o app na bandeja não fica nenhum navegador embutido gastando memória.
+"""
 import ctypes
 import os
+import secrets
+import subprocess
 import sys
 import threading
 import winreg
+from multiprocessing.connection import Listener
 
 import pystray
-import webview
 from . import icon as appicon
 from .bridge import Api
 from .core import Core
@@ -14,6 +20,7 @@ from .core import Core
 APP_NAME = "MacroPad"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 HERE = os.path.dirname(os.path.abspath(__file__))
+WM_OPEN_UI = 0x8001  # WM_APP + 1: outra cópia do app pediu para abrir a janela
 
 
 def make_icon(active=True, connected=True):
@@ -21,37 +28,12 @@ def make_icon(active=True, connected=True):
     return appicon.draw(64, state)
 
 
-def set_window_icon(hwnd, ico):
-    """Põe o ícone na barra de título e na barra de tarefas (WM_SETICON)."""
-    u = ctypes.windll.user32
-    u.LoadImageW.restype = ctypes.c_void_p
-    u.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
-    for which, size in ((0, 16), (1, 32)):  # ICON_SMALL, ICON_BIG
-        h = u.LoadImageW(None, ico, 1, size, size, 0x10)  # IMAGE_ICON, LR_LOADFROMFILE
-        if h:
-            u.SendMessageW(hwnd, 0x80, which, h)
-
-
-def free_port():
-    """Porta livre para a janela. A faixa 42000–42999 fica longe das portas que o
-    Edge/WebView2 bloqueia (ERR_UNSAFE_PORT); a porta aleatória do pywebview às vezes caía nelas."""
-    import random
-    import socket
-    ports = list(range(42000, 43000))
-    random.shuffle(ports)
-    for p in ports:
-        with socket.socket() as s:
-            try:
-                s.bind(("127.0.0.1", p))
-                return p
-            except OSError:
-                continue
-    return None  # deixa o pywebview escolher
+def pythonw():
+    return os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
 
 
 def startup_cmd():
-    pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-    return f'"{pyw}" "{os.path.join(os.path.dirname(HERE), "MacroPad.pyw")}" --hidden'
+    return f'"{pythonw()}" "{os.path.join(os.path.dirname(HERE), "MacroPad.pyw")}" --hidden'
 
 
 def startup_enabled():
@@ -116,60 +98,97 @@ def boot_standalone():
 class App:
     def __init__(self, show=False):
         self.quitting = False
+        self.show_at_start = show
         self.core = Core(on_status=self.refresh)
         self.api = Api(self)
-        self.window = webview.create_window(
-            "MacroPad", os.path.join(HERE, "web", "index.html"), js_api=self.api,
-            width=1240, height=820, min_size=(1000, 680), hidden=not show,
-            background_color="#0f1117")
-        self.window.events.closing += self._on_closing
-        self.window.events.shown += self._apply_icon
-        self.window.events.loaded += self._apply_icon  # pega a janela mesmo abrindo escondido
-        self.window.events.minimized += self._on_minimized
-        self.window.events.restored += self._wake_screen
-        self.hwnd = None
+        self.ui_proc = None  # processo da janela (só existe com ela aberta)
+        self.ui_pid = None   # pid real da janela (o pythonw do venv é só um lançador)
+        self._ui_lock = threading.Lock()
+        self._key = secrets.token_bytes(32)
+        self._listener = Listener(("127.0.0.1", 0), authkey=self._key)
         self.icon = pystray.Icon(APP_NAME, make_icon(), APP_NAME, menu=self._menu())
         try:
             set_boot_standalone(self.core.standalone_on())
         except OSError:
             pass
 
-    def _on_minimized(self):
-        # minimizar = ir para a bandeja (some da barra de tarefas), se a opção estiver ligada
-        if self.core.cfg.get("ui", {}).get("minimize_to_tray", True):
-            self.window.hide()
+    # ---------- conversa com a janela ----------
+    def _serve(self):
+        while not self.quitting:
+            try:
+                conn = self._listener.accept()
+            except Exception:
+                continue  # chave errada ou conexão caiu
+            threading.Thread(target=self._handle, args=(conn,), name="janela", daemon=True).start()
 
-    def _on_closing(self):
-        if self.quitting:
-            return True
-        self.window.hide()  # fechar a janela só esconde; o app segue na bandeja
-        return False
+    def _handle(self, conn):
+        with conn:
+            while True:
+                try:
+                    name, args = conn.recv()
+                except (EOFError, OSError):
+                    break
+                try:
+                    if name == "_hello":
+                        self.ui_pid = int(args[0])
+                        self.core.ignore_pids = {self.ui_pid}
+                        res = (True, None)
+                    elif name.startswith("_") or not callable(getattr(self.api, name, None)):
+                        res = (False, f"função desconhecida: {name}")
+                    else:
+                        res = (True, getattr(self.api, name)(*args))
+                except Exception as e:
+                    res = (False, str(e))
+                try:
+                    conn.send(res)
+                except OSError:
+                    break
+        self.ui_pid = None
 
-    def _apply_icon(self):
-        try:
-            self.hwnd = self.window.native.Handle.ToInt64()
-            set_window_icon(self.hwnd, appicon.ensure_ico())
-        except Exception:
-            pass
-        self._wake_screen()
-
-    def is_visible(self):
-        """Janela aparecendo na tela (nem escondida na bandeja, nem minimizada)."""
+    def _ui_window(self):
+        """Janela do processo da tela, se estiver aberta."""
+        from ctypes import wintypes
         u = ctypes.windll.user32
-        return bool(self.hwnd and u.IsWindowVisible(ctypes.c_void_p(self.hwnd))
-                    and not u.IsIconic(ctypes.c_void_p(self.hwnd)))
+        found = []
 
-    def _wake_screen(self):
-        # a tela fica quase parada enquanto escondida; isto a acorda na hora
-        try:
-            self.window.evaluate_js("window.mpVisible && mpVisible()")
-        except Exception:
-            pass
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def cb(h, _):
+            pid = wintypes.DWORD()
+            u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+            if pid.value == self.ui_pid and u.IsWindowVisible(h):
+                found.append(h)
+                return False
+            return True
+
+        if self.ui_pid:
+            u.EnumWindows(cb, 0)
+        return found[0] if found else None
 
     def show(self):
-        self.window.show()
-        self.window.restore()
-        self._apply_icon()
+        """Abre a janela (cria o processo dela) ou traz para a frente se já estiver aberta."""
+        with self._ui_lock:
+            if self.ui_proc and self.ui_proc.poll() is None:
+                h = self._ui_window()
+                if h:
+                    u = ctypes.windll.user32
+                    u.ShowWindow(h, 9)  # SW_RESTORE
+                    u.SetForegroundWindow(h)
+                return
+            port = self._listener.address[1]
+            env = dict(os.environ, MACROPAD_IPC=f"{port}:{self._key.hex()}")
+            args = [pythonw(), os.path.join(os.path.dirname(HERE), "MacroPad.pyw"), "--ui"]
+            if "--debug" in sys.argv:
+                args.append("--debug")
+            self.ui_proc = subprocess.Popen(args, env=env)
+
+    def _close_ui(self):
+        p, pid = self.ui_proc, self.ui_pid
+        for x in (pid, p.pid if p else None):
+            if x:
+                try:
+                    os.kill(x, 9)
+                except OSError:
+                    pass
 
     def _menu(self):
         M = pystray.MenuItem
@@ -202,9 +221,9 @@ class App:
 
     def quit(self):
         self.quitting = True
+        self._close_ui()
         self.core.stop()
         self.icon.stop()
-        self.window.destroy()
 
     def _toggle_standalone(self):
         from . import config
@@ -218,8 +237,9 @@ class App:
         self.icon.update_menu()
 
     def _watch_shutdown(self):
-        """Janela invisível que recebe avisos do Windows: desligar/sair (grava o modo sem app)
-        e USB plugado/desplugado (evita ficar procurando o macropad o tempo todo)."""
+        """Janela invisível que recebe avisos do Windows: desligar/sair (grava o modo sem app),
+        USB plugado/desplugado (evita ficar procurando o macropad o tempo todo) e o pedido
+        de abrir a janela vindo de outra cópia do app."""
         import win32con
         import win32gui
 
@@ -230,6 +250,9 @@ class App:
                 return True
             if msg == win32con.WM_DEVICECHANGE:
                 self.core.device_changed()  # plugou/desplugou algo: confere o macropad
+            if msg == WM_OPEN_UI:
+                self.show()
+                return 0
             return win32gui.DefWindowProc(hwnd, msg, wp, lp)
 
         # pede para ser avisado entre os primeiros no desligamento
@@ -244,9 +267,11 @@ class App:
 
     def run(self):
         threading.Thread(target=self._watch_shutdown, name="desligar", daemon=True).start()
+        threading.Thread(target=self._serve, name="servidor", daemon=True).start()
         self.core.start()
-        self.icon.run_detached()
-        webview.start(debug="--debug" in sys.argv, http_port=free_port())
+        if self.show_at_start:
+            self.show()
+        self.icon.run()
 
 
 def main():
@@ -258,16 +283,20 @@ def main():
     if "--standalone" in sys.argv:
         boot_standalone()
         return
+    if "--ui" in sys.argv:
+        from .ui import run_ui
+        run_ui()
+        return
     appicon.ensure_ico()
     mutex = ctypes.windll.kernel32.CreateMutexW(None, False, "MacroPad_SingleInstance")
     if ctypes.windll.kernel32.GetLastError() == 183:
-        # já está rodando: só traz a janela para a frente (se não for para abrir escondido)
+        # já está rodando: pede para ele abrir a janela (se não for para abrir escondido)
         if "--hidden" not in sys.argv:
             u = ctypes.windll.user32
-            h = u.FindWindowW(None, "MacroPad")
+            h = u.FindWindowW("MacroPadShutdownWatch", None)
             if h:
-                u.ShowWindow(h, 9)  # SW_RESTORE
-                u.SetForegroundWindow(h)
+                u.AllowSetForegroundWindow(-1)  # deixa a janela nova vir para a frente
+                u.PostMessageW(h, WM_OPEN_UI, 0, 0)
             else:
                 u.MessageBoxW(0, "O MacroPad já está aberto (ícone na bandeja, perto do relógio).", "MacroPad", 0x40)
         return

@@ -48,6 +48,7 @@ class Core:
         self.win_mic_muted = False
         self.app_muted = False  # mudo de app (ex.: Discord) controlado por atalho: o app só "lembra" o estado
         self._dev_changed = threading.Event()
+        self.ignore_pids = set()  # a janela de configuração (outro processo) não conta como "app em foco"
 
     def _log(self, msg):
         """Registro curto em %APPDATA%/MacroPad/debug.log (para diagnosticar gestos)."""
@@ -266,7 +267,7 @@ class Core:
 
     # ---------- vigia: janela ativa, microfone, conexão ----------
     def _check_focus(self):
-        exe = audio.foreground_exe(ignore_pid=os.getpid())
+        exe = audio.foreground_exe(ignore_pids={os.getpid(), *self.ignore_pids})
         if exe:
             self.fg_exe = exe
             idx = self._pick_profile(exe)

@@ -55,6 +55,9 @@ em `standalone.keys`, uma por peça (`b1`, `b2`, `b3`, `ccw`, `knob`, `cw`): um 
 | `macropad/core.py` | Escolhe perfil/camada e executa as ações |
 | `macropad/audio.py` | Volume por app e microfone (pycaw) |
 | `macropad/media.py` | Controle de players pelo SMTC do Windows |
+| `macropad/app.py` | Motor: bandeja, avisos do Windows e abre a janela sob demanda |
+| `macropad/ui.py` | Janela de configuração em processo separado (só existe aberta: na bandeja o app usa ~50 MB) |
+| `macropad/osd.py` | Barra de volume na tela |
 | `macropad/web/` | Interface de configuração |
 | `tools/` | Scripts de teste e diagnóstico do hardware |
 
