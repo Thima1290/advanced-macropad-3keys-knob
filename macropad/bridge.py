@@ -55,6 +55,7 @@ class Api:
             "pressed": sorted(c.pressed),
             "last": c.last_gesture,
             "mic_muted": c.mic_muted,
+            "visible": self._app.is_visible(),
             "now": time.time(),
         }
 

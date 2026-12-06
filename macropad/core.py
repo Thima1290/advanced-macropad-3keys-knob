@@ -5,6 +5,7 @@ import subprocess
 import threading
 import time
 import ctypes
+from ctypes import wintypes
 
 import comtypes
 
@@ -37,6 +38,7 @@ class Core:
         self.mic_muted = False
         self.win_mic_muted = False
         self.app_muted = False  # mudo de app (ex.: Discord) controlado por atalho: o app só "lembra" o estado
+        self._dev_changed = threading.Event()
 
     def _log(self, msg):
         """Registro curto em %APPDATA%/MacroPad/debug.log (para diagnosticar gestos)."""
@@ -66,6 +68,7 @@ class Core:
     def start(self):
         threading.Thread(target=self._worker, name="acoes", daemon=True).start()
         threading.Thread(target=self._watch, name="watch", daemon=True).start()
+        threading.Thread(target=self._watch_focus, name="foco", daemon=True).start()
         self.hook.start()
         self._update_led_base()
         threading.Thread(target=self.set_hw_mode, args=("app",), daemon=True).start()
@@ -234,36 +237,72 @@ class Core:
             self.leds.set_base(int(a.get("mode", 1)))
 
     # ---------- vigia: janela ativa, microfone, conexão ----------
+    def _check_focus(self):
+        exe = audio.foreground_exe(ignore_pid=os.getpid())
+        if exe:
+            self.fg_exe = exe
+            idx = self._pick_profile(exe)
+            if idx != self.profile_idx:
+                self.profile_idx = idx
+                self.layer = 0
+                self._update_led_base()
+                self.on_status()
+
+    def _watch_focus(self):
+        """O Windows avisa quando a janela da frente muda (em vez de perguntar várias vezes por segundo)."""
+        proc_t = ctypes.WINFUNCTYPE(None, wintypes.HANDLE, wintypes.DWORD, wintypes.HWND,
+                                    wintypes.LONG, wintypes.LONG, wintypes.DWORD, wintypes.DWORD)
+        u = ctypes.windll.user32
+        u.SetWinEventHook.restype = wintypes.HANDLE
+        u.SetWinEventHook.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.HMODULE, proc_t,
+                                      wintypes.DWORD, wintypes.DWORD, wintypes.DWORD]
+
+        def cb(*_):
+            try:
+                self._check_focus()
+            except Exception:
+                pass
+
+        self._focus_cb = proc_t(cb)  # guarda a referência (senão o Python a apaga)
+        EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND = 0x0003, 0x0017
+        for ev in (EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND):
+            u.SetWinEventHook(ev, ev, None, self._focus_cb, 0, 0, 0)  # WINEVENT_OUTOFCONTEXT
+        self._check_focus()
+        msg = wintypes.MSG()
+        while u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            u.TranslateMessage(ctypes.byref(msg))
+            u.DispatchMessageW(ctypes.byref(msg))
+
+    def device_changed(self):
+        """Chamado quando o Windows avisa que algum aparelho USB entrou/saiu."""
+        self._dev_changed.set()
+
     def _watch(self):
+        """Microfone a cada 2 s; macropad só quando o Windows avisa de USB (ou a cada 15 s, por garantia)."""
         comtypes.CoInitialize()
-        last_mic_check = 0
         was_connected = None
+        last_conn_check = 0
         while True:
-            exe = audio.foreground_exe(ignore_pid=os.getpid())
-            if exe:
-                self.fg_exe = exe
-                idx = self._pick_profile(exe)
-                if idx != self.profile_idx:
-                    self.profile_idx = idx
-                    self.layer = 0
-                    self._update_led_base()
-                    self.on_status()
+            self.win_mic_muted = audio.mic_is_muted()
+            self._update_mute_light()
             now = time.monotonic()
-            if now - last_mic_check > 1.0:
-                last_mic_check = now
-                self.win_mic_muted = audio.mic_is_muted()
-                self._update_mute_light()
+            if self._dev_changed.is_set() or now - last_conn_check > 15:
+                if self._dev_changed.is_set():
+                    self._dev_changed.clear()
+                    time.sleep(0.5)  # o Windows avisa antes do aparelho terminar de subir
+                last_conn_check = time.monotonic()
                 c = is_connected()
                 if c != was_connected:
                     prev, was_connected = was_connected, c
                     self.connected = c
+                    self.leds.online = c
                     if c:
                         self.leds._current = None
                         self.leds._wake.set()
                         if prev is False and not self.paused:
                             self.set_hw_mode("app")  # replugou (pode ter vindo de outro PC)
                     self.on_status()
-            time.sleep(0.3)
+            self._dev_changed.wait(2.0)
 
     connected = False
 

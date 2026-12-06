@@ -1,5 +1,7 @@
 """Volume geral, volume por programa e microfone (Windows Core Audio via pycaw)."""
 import ctypes
+import threading
+import time
 from ctypes import wintypes
 
 import psutil
@@ -96,14 +98,23 @@ def apps_with_audio():
 
 
 # ---------- microfone ----------
+_mic_local = threading.local()  # objeto COM: cada thread guarda o seu
+
+
 def _mic():
-    return AudioUtilities.GetMicrophone().EndpointVolume
+    # guarda o microfone por 30 s: procurar o aparelho toda vez gasta mais que ler o mudo
+    now = time.monotonic()
+    if getattr(_mic_local, "ep", None) is None or now - _mic_local.t > 30:
+        _mic_local.ep = AudioUtilities.GetMicrophone().EndpointVolume
+        _mic_local.t = now
+    return _mic_local.ep
 
 
 def mic_is_muted():
     try:
         return bool(_mic().GetMute())
     except Exception:
+        _mic_local.ep = None  # trocou/tirou o microfone: procura de novo na próxima
         return False
 
 

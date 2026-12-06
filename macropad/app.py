@@ -124,7 +124,10 @@ class App:
             background_color="#0f1117")
         self.window.events.closing += self._on_closing
         self.window.events.shown += self._apply_icon
+        self.window.events.loaded += self._apply_icon  # pega a janela mesmo abrindo escondido
         self.window.events.minimized += self._on_minimized
+        self.window.events.restored += self._wake_screen
+        self.hwnd = None
         self.icon = pystray.Icon(APP_NAME, make_icon(), APP_NAME, menu=self._menu())
         try:
             set_boot_standalone(self.core.standalone_on())
@@ -144,7 +147,22 @@ class App:
 
     def _apply_icon(self):
         try:
-            set_window_icon(self.window.native.Handle.ToInt64(), appicon.ensure_ico())
+            self.hwnd = self.window.native.Handle.ToInt64()
+            set_window_icon(self.hwnd, appicon.ensure_ico())
+        except Exception:
+            pass
+        self._wake_screen()
+
+    def is_visible(self):
+        """Janela aparecendo na tela (nem escondida na bandeja, nem minimizada)."""
+        u = ctypes.windll.user32
+        return bool(self.hwnd and u.IsWindowVisible(ctypes.c_void_p(self.hwnd))
+                    and not u.IsIconic(ctypes.c_void_p(self.hwnd)))
+
+    def _wake_screen(self):
+        # a tela fica quase parada enquanto escondida; isto a acorda na hora
+        try:
+            self.window.evaluate_js("window.mpVisible && mpVisible()")
         except Exception:
             pass
 
@@ -200,7 +218,8 @@ class App:
         self.icon.update_menu()
 
     def _watch_shutdown(self):
-        """Janela invisível que avisa quando o Windows vai desligar/sair: grava o modo sem app."""
+        """Janela invisível que recebe avisos do Windows: desligar/sair (grava o modo sem app)
+        e USB plugado/desplugado (evita ficar procurando o macropad o tempo todo)."""
         import win32con
         import win32gui
 
@@ -209,6 +228,8 @@ class App:
                 self.core._log("Windows desligando/saindo")
                 self.core.set_hw_mode("standalone")
                 return True
+            if msg == win32con.WM_DEVICECHANGE:
+                self.core.device_changed()  # plugou/desplugou algo: confere o macropad
             return win32gui.DefWindowProc(hwnd, msg, wp, lp)
 
         # pede para ser avisado entre os primeiros no desligamento
@@ -250,5 +271,10 @@ def main():
             else:
                 u.MessageBoxW(0, "O MacroPad já está aberto (ícone na bandeja, perto do relógio).", "MacroPad", 0x40)
         return
-    App(show="--hidden" not in sys.argv).run()
+    from . import config
+    cfg = config.load()
+    # "Abrir direto na bandeja" (padrão): abre só o ícone perto do relógio, sem janela.
+    # Na primeira vez (guia ainda não visto) a janela abre, para a pessoa achar o app.
+    in_tray = cfg.get("ui", {}).get("start_in_tray", True) and cfg.get("seen_tour")
+    App(show="--hidden" not in sys.argv and not in_tray).run()
     del mutex

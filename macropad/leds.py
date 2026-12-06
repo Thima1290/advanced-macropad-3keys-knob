@@ -20,6 +20,7 @@ class LedManager:
         self._wake = threading.Event()
         self._stop = False
         self.enabled = True
+        self.online = True  # macropad plugado (o núcleo avisa); desplugado = nem tenta
         threading.Thread(target=self._run, name="leds", daemon=True).start()
 
     def set_base(self, mode):
@@ -61,7 +62,7 @@ class LedManager:
     def _run(self):
         while not self._stop:
             now = time.monotonic()
-            if not self.enabled:
+            if not self.enabled or not self.online:
                 self._wake.wait(1.0)
                 self._wake.clear()
                 continue
