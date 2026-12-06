@@ -272,6 +272,7 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
           <h3>Sistema</h3>
           <div class="toggle"><div class="sw" id="swStart"></div><div><div class="tt">Iniciar com o Windows</div><div class="td">Abre escondido na bandeja (perto do relógio) quando você liga o PC.</div></div></div>
           <div class="toggle"><div class="sw" id="swInTray"></div><div><div class="tt">Abrir direto na bandeja</div><div class="td">Ao abrir o MacroPad, ele já fica só no ícone perto do relógio, sem janela e sem aparecer na barra de tarefas. Clique no ícone quando quiser configurar.</div></div></div>
+          <div class="toggle"><div class="sw" id="swOsd"></div><div><div class="tt">Mostrar barra de volume na tela</div><div class="td">Ao mudar o volume pelo macropad, aparece embaixo da tela uma barra com o nome do app e a %. Fica laranja no máximo.</div></div></div>
           <div class="toggle"><div class="sw" id="swTray"></div><div><div class="tt">Minimizar para a bandeja</div><div class="td">Ao minimizar, a janela some da barra de tarefas e fica só o ícone perto do relógio. Clique nele para abrir de novo.</div></div></div>
           <div class="toggle"><div class="sw" id="swPause"></div><div><div class="tt">Pausar o MacroPad</div><div class="td">As teclas param de fazer qualquer coisa até você despausar.</div></div></div>
           <p class="small" style="margin-top:12px">Fechar esta janela <b>não</b> desliga o app: ele continua na bandeja. Para sair de vez, clique com o botão direito no ícone da bandeja → Sair.</p>
@@ -837,6 +838,7 @@ async function renderSettings(){
   sw('#swLayer', cfg.led.layer_flash!==false, v=>{cfg.led.layer_flash=v; save();});
   sw('#swStart', await api().get_startup(), async v=>{ const r=await api().set_startup(v); $('#swStart').classList.toggle('on',r); toast(r?'Vai abrir junto com o Windows':'Não abre mais com o Windows'); });
   sw('#swInTray', cfg.ui?.start_in_tray!==false, v=>{ (cfg.ui ||= {}).start_in_tray=v; save(); });
+  sw('#swOsd', cfg.ui?.volume_osd!==false, v=>{ (cfg.ui ||= {}).volume_osd=v; save(); });
   sw('#swTray', cfg.ui?.minimize_to_tray!==false, v=>{ (cfg.ui ||= {}).minimize_to_tray=v; save(); });
   sw('#swPause', live.paused, async v=>{ await api().set_paused(v); });
 }

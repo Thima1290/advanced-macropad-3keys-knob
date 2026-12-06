@@ -14,9 +14,17 @@ from .device import Device, is_connected
 from .gestures import GestureEngine
 from .keyhook import KeyHook
 from .leds import LedManager
+from .osd import VolumeOSD
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 MOUSEEVENTF_WHEEL = 0x0800
+
+
+def _nice_name(exe):
+    """'youtube music.exe' -> 'YouTube Music'; 'chrome.exe' -> 'Chrome'."""
+    n = exe[:-4] if exe.lower().endswith(".exe") else exe
+    known = {"youtube music": "YouTube Music", "msedge": "Edge", "vlc": "VLC", "obs64": "OBS"}
+    return known.get(n.lower(), n[:1].upper() + n[1:])
 
 
 class Core:
@@ -29,6 +37,7 @@ class Core:
         self.profile_idx = 0
         self.last_action = ""
         self.leds = LedManager()
+        self.osd = VolumeOSD()
         self.jobs = queue.Queue()
         self.engine = GestureEngine(self._fire, self.has_binding)
         self.hook = KeyHook(self._on_raw)
@@ -174,24 +183,43 @@ class Core:
                 self.last_action = f"{gesture}: ERRO {e}"
                 print(self.last_action)
 
+    def _show_volume(self, exe):
+        """Barra na tela com o volume de `exe` (ou o geral, se exe for None)."""
+        if not self.cfg.get("ui", {}).get("volume_osd", True):
+            return
+        try:
+            st = audio.app_state(exe) if exe else None
+            label = _nice_name(exe) if st else "Volume geral"
+            self.osd.show(label, *(st or audio.master_state()))
+        except Exception:
+            pass
+
     def run_action(self, a):
         t = a.get("type")
         if t == "volume":
             target, step = a.get("target", "focused"), float(a.get("step", 2))
             if target == "master":
                 audio.master_change(step)
+                self._show_volume(None)
             else:
                 exe = self.fg_exe if target == "focused" else target
-                if audio.app_change(exe, step) is None and target == "focused":
+                if audio.app_change(exe, step) is not None:
+                    self._show_volume(exe)
+                elif target == "focused":
                     audio.master_change(step)  # app sem áudio: mexe no geral
+                    self._show_volume(None)
         elif t == "mute":
             target = a.get("target", "focused")
             if target == "master":
                 audio.master_toggle_mute()
+                self._show_volume(None)
             else:
                 exe = self.fg_exe if target == "focused" else target
-                if audio.app_toggle_mute(exe) is None and target == "focused":
+                if audio.app_toggle_mute(exe) is not None:
+                    self._show_volume(exe)
+                elif target == "focused":
                     audio.master_toggle_mute()
+                    self._show_volume(None)
         elif t == "media":
             key = a.get("key", "play_pause")
             # player escolhido; se não estiver aberto, tecla de mídia normal (Windows decide)

@@ -41,6 +41,12 @@ def master_change(step_pct):
     return v
 
 
+def master_state():
+    """(volume 0..1, mudo) do volume geral."""
+    ev = _master()
+    return ev.GetMasterVolumeLevelScalar(), bool(ev.GetMute())
+
+
 def master_toggle_mute():
     ev = _master()
     m = not ev.GetMute()
@@ -74,6 +80,15 @@ def app_change(exe, step_pct):
         if v > 0 and sav.GetMute():
             sav.SetMute(0, None)
     return v
+
+
+def app_state(exe):
+    """(volume 0..1, mudo) de um programa, ou None se ele não tem áudio."""
+    ss = _sessions_for(exe)
+    if not ss:
+        return None
+    sav = ss[0].SimpleAudioVolume
+    return sav.GetMasterVolume(), bool(sav.GetMute())
 
 
 def app_toggle_mute(exe):
